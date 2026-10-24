@@ -1,0 +1,21 @@
+"""Exception domain yang dapat ditampilkan oleh GUI."""
+
+
+class CinemaError(Exception):
+    """Base exception aplikasi."""
+
+
+class ConfigurationError(CinemaError):
+    """Konfigurasi aplikasi tidak valid."""
+
+
+class ValidationError(CinemaError):
+    """Input tidak memenuhi aturan domain."""
+
+
+class NotFoundError(CinemaError):
+    """Entitas tidak ditemukan."""
+
+
+class ConflictError(CinemaError):
+    """Operasi melanggar constraint atau status entitas."""

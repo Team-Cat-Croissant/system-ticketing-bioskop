@@ -1,0 +1,1 @@
+"""Cinema Ticketing Management System."""

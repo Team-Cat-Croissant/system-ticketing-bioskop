@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cinema-ticketing"
+version = "0.1.0"
+description = "Desktop Cinema Ticketing Management System untuk proyek SBD dan PBO"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "SQLAlchemy>=2.0.36,<2.1",
+    "alembic>=1.14,<2",
+    "psycopg[binary]>=3.2,<4",
+    "python-dotenv>=1.0,<2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<10", "ruff>=0.9,<1"]
+
+[project.scripts]
+cinema-ticketing = "cinema_ticketing.main:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cinema_ticketing"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: memerlukan PostgreSQL test database terpisah"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
