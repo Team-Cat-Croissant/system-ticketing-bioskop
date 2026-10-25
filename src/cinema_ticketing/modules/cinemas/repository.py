@@ -6,17 +6,17 @@ class CinemaRepository(SQLRepository[Cinema]):
     model = Cinema
     get_query = """
         SELECT
-            id, name, address, is_active,
-            created_at, updated_at
+            cinema_id, name, address,
+            city
         FROM cinemas
-        WHERE id = %s
+        WHERE cinema_id = %s
     """
     list_query = """
         SELECT
-            id, name, address, is_active,
-            created_at, updated_at
+            cinema_id, name, address,
+            city
         FROM cinemas
-        ORDER BY id
+        ORDER BY cinema_id
         LIMIT %s OFFSET %s
     """
 
@@ -25,17 +25,17 @@ class StudioRepository(SQLRepository[Studio]):
     model = Studio
     get_query = """
         SELECT
-            id, cinema_id, name, is_active,
-            created_at, updated_at
+            studio_id, cinema_id, studio_name,
+            studio_type
         FROM studios
-        WHERE id = %s
+        WHERE studio_id = %s
     """
     list_query = """
         SELECT
-            id, cinema_id, name, is_active,
-            created_at, updated_at
+            studio_id, cinema_id, studio_name,
+            studio_type
         FROM studios
-        ORDER BY id
+        ORDER BY studio_id
         LIMIT %s OFFSET %s
     """
 
@@ -44,16 +44,16 @@ class SeatRepository(SQLRepository[Seat]):
     model = Seat
     get_query = """
         SELECT
-            id, studio_id, seat_row, seat_number,
-            is_active, created_at, updated_at
+            seat_id, studio_id, seat_row,
+            seat_number, seat_class
         FROM seats
-        WHERE id = %s
+        WHERE seat_id = %s
     """
     list_query = """
         SELECT
-            id, studio_id, seat_row, seat_number,
-            is_active, created_at, updated_at
+            seat_id, studio_id, seat_row,
+            seat_number, seat_class
         FROM seats
-        ORDER BY id
+        ORDER BY seat_id
         LIMIT %s OFFSET %s
     """

@@ -2,20 +2,26 @@ from enum import StrEnum
 
 
 class BookingStatus(StrEnum):
-    PENDING = "pending"
-    PAID = "paid"
-    CANCELLED = "cancelled"
-    EXPIRED = "expired"
+    PENDING = "PENDING"
+    PAID = "PAID"
+    CANCELLED = "CANCELLED"
+    EXPIRED = "EXPIRED"
 
 
 class TicketStatus(StrEnum):
-    RESERVED = "reserved"
-    PAID = "paid"
-    CANCELLED = "cancelled"
-    EXPIRED = "expired"
+    RESERVED = "RESERVED"
+    ISSUED = "ISSUED"
+    CANCELLED = "CANCELLED"
+    EXPIRED = "EXPIRED"
 
 
 class PaymentStatus(StrEnum):
-    PENDING = "pending"
-    SUCCESS = "success"
-    FAILED = "failed"
+    PENDING = "PENDING"
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
+
+
+class ShowtimeStatus(StrEnum):
+    SCHEDULED = "SCHEDULED"
+    CANCELLED = "CANCELLED"
+    COMPLETED = "COMPLETED"

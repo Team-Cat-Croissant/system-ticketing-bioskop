@@ -10,6 +10,8 @@ from psycopg.conninfo import conninfo_to_dict
 
 from cinema_ticketing.core.exceptions import ConfigurationError
 
+DATABASE_SCHEMA = "system_ticketing_bioskop"
+
 
 @dataclass(frozen=True)
 class Settings:

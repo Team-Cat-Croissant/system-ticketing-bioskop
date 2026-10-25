@@ -4,7 +4,9 @@ Boilerplate service dan database untuk proyek **Sistem Basis Data & Pemrograman 
 Objek**. Python 3.11+, PostgreSQL, **psycopg 3**, dan Pytest.
 
 Semua query ditulis sebagai SQL eksplisit. Tidak ada ORM atau query builder.
-Class di `models.py` adalah dataclass Python untuk membawa hasil query.
+Class di `models.py` adalah dataclass Python untuk membawa hasil query. Nama kolom, PK,
+dan FK mengikuti [ERD final](docs/ERD_Final_Sistem_Ticketing_Bioskop.drawio); kolom legacy
+versi sebelumnya dipertahankan di database untuk menjaga data yang sudah ada.
 
 ## Menjalankan proyek
 
@@ -15,7 +17,6 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
 cp .env.example .env
-docker compose up -d --wait
 python -m scripts.migrate
 python -m scripts.seed
 cinema-ticketing --check-db
@@ -25,12 +26,16 @@ cinema-ticketing --help
 Windows: aktifkan venv menggunakan `.venv\Scripts\activate`. Jika memakai `uv`, buat venv
 dengan `uv venv`, lalu instal menggunakan `uv pip install -e '.[dev]'`.
 
-Compose menyediakan PostgreSQL 16 pada **localhost:5433**, database aplikasi
-`cinema_ticketing`, dan database tes `cinema_ticketing_test`. Kredensial di `.env.example`
-khusus pengembangan lokal. Jika PostgreSQL sudah tersedia, sesuaikan `DATABASE_URL`
-dan `TEST_DATABASE_URL`, tanpa menjalankan Docker. Database tes dibuat oleh skrip init
-Compose ketika volume pertama kali diinisialisasi; pada volume lama buat database tes
-secara terpisah.
+Default `.env.example` memakai PostgreSQL lokal pada `127.0.0.1:5432`, database
+`postgres`, user `postgres`, tanpa password. Schema aplikasi wajib **`system_ticketing_bioskop`**.
+Migration membuat schema jika belum ada. Semua koneksi aplikasi mengatur `search_path`
+ke schema tersebut tanpa fallback ke `public`.
+
+Compose tetap tersedia sebagai alternatif: jalankan `docker compose up -d --wait`, lalu
+atur `DATABASE_URL=postgresql://cinema:cinema@localhost:5433/cinema_ticketing`.
+Schema aplikasi tetap sama. Kredensial Compose khusus pengembangan lokal.
+
+Lihat [panduan migrasi dan pemeriksaan ERD](docs/MIGRATIONS.md) untuk langkah lengkap.
 
 `cinema-ticketing` tanpa argumen menampilkan bantuan dan tidak memerlukan database.
 `--check-db` memeriksa koneksi PostgreSQL, bukan kelengkapan skema. Aplikasi tidak membuat
@@ -67,6 +72,9 @@ Setiap modul domain memiliki `models.py`, `repository.py`, dan `service.py`.
 - `modules/*/repository.py`: SQL `SELECT`, pagination, dan contoh `INSERT ... RETURNING`.
 - `migrations/0001_initial_schema.sql`: definisi sepuluh tabel, PK, FK, UNIQUE, CHECK, index.
 - `migrations/0002_ticket_studio_guard.sql`: function PL/pgSQL dan trigger validasi studio.
+- `migrations/0003_pin_trigger_search_path.sql`: schema tetap untuk pemanggilan trigger.
+- `migrations/0004_align_final_erd.sql`: penyelarasan kolom dan aturan ERD final pengguna.
+- `docs/ERD_Final_Sistem_Ticketing_Bioskop.drawio`: acuan ERD asli.
 - `scripts/seed.py`: SQL pengisian data demo, termasuk `ON CONFLICT`.
 - `sql/reports.sql`: contoh query JOIN dan agregasi.
 - `tests/integration/`: contoh SQL untuk pengujian database.
@@ -76,11 +84,11 @@ Contoh query parameterized di repository:
 ```python
 connection.execute(
     """
-    INSERT INTO customers (name, email, phone)
+    INSERT INTO customers (username, email, phone)
     VALUES (%s, %s, %s)
-    RETURNING id, name, email, phone, is_active, created_at, updated_at
+    RETURNING customer_id, username, email, phone, created_at
     """,
-    (name, email, phone),
+    (username, email, phone),
 )
 ```
 
@@ -93,19 +101,20 @@ Lihat [parameter query psycopg](https://www.psycopg.org/psycopg3/docs/basic/para
 
 Sudah tersedia:
 
-- Sepuluh dataclass dan skema SQL dengan timestamp, `NUMERIC(14,2)` untuk uang,
+- Sepuluh dataclass dan skema SQL dengan timestamp, `NUMERIC(12,2)` untuk uang,
   foreign key, unique, check constraint, serta status yang dibatasi CHECK.
-- Partial unique index untuk satu tiket aktif per kursi/jadwal (`reserved` atau `paid`).
-- Trigger validasi studio kursi/jadwal dan perlindungan studio yang direferensikan tiket.
+- Partial unique index untuk satu tiket aktif per kursi/jadwal (`RESERVED` atau `ISSUED`).
+- Trigger validasi studio kursi/jadwal, satu jadwal per booking, serta perlindungan histori.
+- Constraint jadwal tidak bentrok dan satu payment SUCCESS per booking.
 - `Database.transaction()`: satu koneksi bersama untuk semua repository dalam satu operasi,
   commit saat sukses, rollback saat exception, lalu koneksi ditutup.
 - Repository abstrak dan helper eksekusi SQL; seluruh query ditulis literal per fitur.
 - Contoh tambah dan daftar pelanggan melalui `CustomerService`, normalisasi email/telepon,
-  dan penanganan email duplikat.
+  dan penanganan email/username duplikat.
 - Seed idempotent, migration SQL berurutan dengan checksum, tes dasar, dan GitHub Actions CI.
 
 Belum diimplementasikan: CRUD lengkap seluruh modul, edit/nonaktifkan pelanggan dan
-CRUD profil, bentrok rentang jadwal, pemilihan kursi, lifecycle booking dan expiry,
+CRUD profil, pengelolaan jadwal pada service, pemilihan kursi, lifecycle booking dan expiry,
 checkout, simulasi pembayaran, riwayat tiket, laporan, serta seluruh skenario bisnis brief.
 Service selain customer baru menyediakan list/get. `is_active` menjadi fondasi soft delete;
 filter dan aturan penonaktifan perlu diselesaikan per modul.
@@ -122,13 +131,13 @@ from cinema_ticketing.database.connection import Database
 from cinema_ticketing.modules.customers.service import CustomerService
 
 service = CustomerService(Database(Settings.from_env()))
-customer = service.create("Pelanggan Contoh", "contoh@example.com")
+customer = service.create("pelanggan_contoh", "contoh@example.com")
 print(customer)
 print(service.list(limit=20))
 ```
 
-Jalankan dari root repository setelah menyiapkan `.env` dan menerapkan migrasi. Email
-pelanggan harus unik; gunakan email lain ketika mencoba membuat pelanggan berikutnya.
+Jalankan dari root repository setelah menyiapkan `.env` dan menerapkan migrasi. Email dan username
+pelanggan harus unik; gunakan nilai lain ketika mencoba membuat pelanggan berikutnya.
 Service fitur lainnya masih menjadi fondasi untuk dilengkapi tim.
 
 ## Pengujian
@@ -137,8 +146,9 @@ Service fitur lainnya masih menjadi fondasi untuk dilengkapi tim.
 ruff check .
 ruff format --check .
 pytest tests/unit
-DATABASE_URL=postgresql://cinema:cinema@localhost:5433/cinema_ticketing_test python -m scripts.migrate
-pytest
+createdb -h 127.0.0.1 -p 5432 -U postgres cinema_ticketing_test
+DATABASE_URL=postgresql://postgres@127.0.0.1:5432/cinema_ticketing_test python -m scripts.migrate
+TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/cinema_ticketing_test pytest
 ```
 
 Integration test dilewati jika `TEST_DATABASE_URL` tidak tersedia. Jika diatur, database
@@ -149,14 +159,14 @@ savepoint, lalu rollback.
 ## Migrasi SQL
 
 ```bash
-# Tambahkan file berikutnya, misalnya migrations/0003_add_movie_genre.sql.
+# Tambahkan file berikutnya, misalnya migrations/0005_add_movie_language.sql.
 python -m scripts.migrate
 # Menjalankan ulang tidak mengulang migration yang sudah tercatat.
 python -m scripts.migrate
 ```
 
 Gunakan pola `NNNN_deskripsi.sql`, satu nomor unik per file. Runner mencatat filename dan
-checksum dalam `schema_migrations`, mengunci proses migrasi dengan advisory lock, dan
+checksum dalam `system_ticketing_bioskop.schema_migrations`, mengunci proses migrasi dengan advisory lock, dan
 menerapkan migration baru dalam satu transaksi. Kegagalan membatalkan seluruh batch.
 File berisi DDL/DML biasa; jangan menambahkan BEGIN/COMMIT atau statement yang wajib
 berjalan di luar transaksi, misalnya CREATE INDEX CONCURRENTLY.
@@ -165,7 +175,7 @@ Jangan mengubah file yang sudah diterapkan. Perubahan skema selanjutnya harus be
 file SQL baru. Runner ini mendukung migrasi maju; pembalikan perubahan dibuat melalui
 migration SQL baru yang ditinjau tim.
 
-Jika sebelumnya sudah memakai versi boilerplate Alembic, jalankan:
+Jika tabel versi boilerplate Alembic sudah berada dalam schema tujuan, jalankan:
 
 ```bash
 python -m pip install -e '.[dev]'
@@ -173,7 +183,8 @@ python -m scripts.migrate --adopt-alembic
 ```
 
 Opsi tersebut mengenali revisi lama `0001`/`0002`, mencatat SQL padanannya, dan hanya
-menjalankan migration yang belum ada. Tabel dan data lama dipertahankan. URI lama
+menjalankan migration yang belum ada. Tabel dan data dalam schema tujuan dipertahankan.
+Tabel yang masih berada di `public` tidak otomatis dipindahkan; lihat panduan migrasi. URI lama
 `postgresql+psycopg://` masih diterima untuk kompatibilitas; contoh baru memakai
 `postgresql://`. SQLAlchemy dan Alembic tidak lagi menjadi dependency atau dipakai aplikasi.
 

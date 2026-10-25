@@ -1,4 +1,4 @@
-"""Dataclass pembawa data; query SQL ditulis eksplisit di repository."""
+"""Dataclass sesuai ERD_Final_Sistem_Ticketing_Bioskop.drawio."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -10,11 +10,17 @@ from cinema_ticketing.database.base import Record
 
 @dataclass(frozen=True, kw_only=True)
 class Booking(Record):
-    code: str
+    booking_id: int
     customer_id: int
+    booking_code: str
     status: BookingStatus
     total_amount: Decimal
     expires_at: datetime
+    created_at: datetime
+
+    @property
+    def id(self) -> int:
+        return self.booking_id
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "status", BookingStatus(self.status))
@@ -22,11 +28,18 @@ class Booking(Record):
 
 @dataclass(frozen=True, kw_only=True)
 class Ticket(Record):
+    ticket_id: int
     booking_id: int
     showtime_id: int
     seat_id: int
-    price: Decimal
+    ticket_price: Decimal
     status: TicketStatus
+    issued_at: datetime | None
+    created_at: datetime
+
+    @property
+    def id(self) -> int:
+        return self.ticket_id
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "status", TicketStatus(self.status))

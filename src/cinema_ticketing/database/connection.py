@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import psycopg
 from psycopg import Connection
 
-from cinema_ticketing.core.config import Settings
+from cinema_ticketing.core.config import DATABASE_SCHEMA, Settings
 
 
 class Database:
@@ -20,6 +20,12 @@ class Database:
             self._settings.database_url, autocommit=True, connect_timeout=5
         ) as connection:
             with connection.transaction():
+                # Berlaku per transaksi, termasuk jika URL punya opsi search_path lain.
+                # Tanpa fallback public agar tabel proyek tidak mengambil tabel tugas lain.
+                connection.execute(
+                    "SELECT set_config('search_path', %s, true)",
+                    (f"{DATABASE_SCHEMA}, pg_temp",),
+                )
                 yield connection
 
     def check_connection(self) -> None:

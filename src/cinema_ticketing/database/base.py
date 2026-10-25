@@ -1,11 +1,10 @@
-"""Objek data biasa; definisi skema berada dalam migrations/*.sql."""
+"""Kontrak identitas objek; nama primary key sebenarnya mengikuti ERD."""
 
-from dataclasses import dataclass
-from datetime import datetime
+from abc import ABC, abstractmethod
 
 
-@dataclass(frozen=True, kw_only=True)
-class Record:
-    id: int
-    created_at: datetime
-    updated_at: datetime
+class Record(ABC):
+    @property
+    @abstractmethod
+    def id(self) -> int:
+        """Alias baca untuk customer_id, booking_id, dan primary key domain lainnya."""

@@ -24,10 +24,12 @@ def test_migrations_are_repeatable(migration_database) -> None:
     assert apply_migrations(migration_database, MIGRATIONS) == [
         "0001_initial_schema.sql",
         "0002_ticket_studio_guard.sql",
+        "0003_pin_trigger_search_path.sql",
+        "0004_align_final_erd.sql",
     ]
     assert apply_migrations(migration_database, MIGRATIONS) == []
     with migration_database.transaction() as connection:
-        assert connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 2
+        assert connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 4
         assert connection.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 0
 
 
@@ -72,11 +74,14 @@ def test_adopt_previous_alembic_schema_preserves_data(migration_database, revisi
     with pytest.raises(ValueError, match="--adopt-alembic"):
         apply_migrations(migration_database, MIGRATIONS)
     executed = apply_migrations(migration_database, MIGRATIONS, adopt_alembic=True)
-    assert executed == (["0002_ticket_studio_guard.sql"] if revision == "0001" else [])
+    assert executed == (
+        (["0002_ticket_studio_guard.sql"] if revision == "0001" else [])
+        + ["0003_pin_trigger_search_path.sql", "0004_align_final_erd.sql"]
+    )
     with migration_database.transaction() as connection:
         assert (
             connection.execute(
-                "SELECT name FROM customers WHERE email = %s", ("old@example.com",)
+                "SELECT username FROM customers WHERE email = %s", ("old@example.com",)
             ).fetchone()[0]
             == "Existing"
         )

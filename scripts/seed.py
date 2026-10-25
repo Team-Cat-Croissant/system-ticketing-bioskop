@@ -9,25 +9,26 @@ def seed(database: Database) -> None:
         # Serialisasi seed agar SELECT + INSERT data demo tanpa unique name tetap aman.
         connection.execute("SELECT pg_advisory_xact_lock(72418392)")
         connection.execute("""
-            INSERT INTO customers (name, email)
-            VALUES ('Pelanggan Demo', 'demo@example.com')
+            INSERT INTO customers (username, email)
+            VALUES ('demo', 'demo@example.com')
             ON CONFLICT (email) DO NOTHING
         """)
         row = connection.execute(
-            "SELECT id FROM cinemas WHERE name = %s ORDER BY id LIMIT 1", ("Cinema Demo",)
+            "SELECT cinema_id FROM cinemas WHERE name = %s ORDER BY cinema_id LIMIT 1",
+            ("Cinema Demo",),
         ).fetchone()
         if row is None:
             row = connection.execute(
-                "INSERT INTO cinemas (name, address) VALUES (%s, %s) RETURNING id",
+                "INSERT INTO cinemas (name, address) VALUES (%s, %s) RETURNING cinema_id",
                 ("Cinema Demo", "Jl. Kampus No. 1"),
             ).fetchone()
         cinema_id = row[0]
         studio_id = connection.execute(
             """
-            INSERT INTO studios (cinema_id, name)
+            INSERT INTO studios (cinema_id, studio_name)
             VALUES (%s, %s)
-            ON CONFLICT (cinema_id, name) DO UPDATE SET name = EXCLUDED.name
-            RETURNING id
+            ON CONFLICT (cinema_id, studio_name) DO UPDATE SET studio_name = EXCLUDED.studio_name
+            RETURNING studio_id
             """,
             (cinema_id, "Studio 1"),
         ).fetchone()[0]

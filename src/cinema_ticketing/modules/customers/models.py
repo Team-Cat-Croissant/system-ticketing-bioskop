@@ -1,21 +1,33 @@
-"""Dataclass pembawa data; query SQL ditulis eksplisit di repository."""
+"""Dataclass sesuai ERD_Final_Sistem_Ticketing_Bioskop.drawio."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import datetime
 
 from cinema_ticketing.database.base import Record
 
 
 @dataclass(frozen=True, kw_only=True)
 class Customer(Record):
-    name: str
+    customer_id: int
+    username: str
     email: str
     phone: str | None
-    is_active: bool
+    created_at: datetime
+
+    @property
+    def id(self) -> int:
+        return self.customer_id
 
 
 @dataclass(frozen=True, kw_only=True)
 class Profile(Record):
+    profile_id: int
     customer_id: int
-    address: str | None
-    birth_date: date | None
+    full_name: str | None
+    description: str | None
+    about: str | None
+    created_at: datetime
+
+    @property
+    def id(self) -> int:
+        return self.profile_id

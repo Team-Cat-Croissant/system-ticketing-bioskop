@@ -20,6 +20,14 @@ with database.transaction() as connection:
 Jangan memanggil service lain yang membuka koneksi/transaksi baru dari dalam transaksi
 berjalan. Gunakan repository atau helper domain dengan koneksi bersama.
 
+## Schema wajib
+
+Seluruh koneksi dan migration memakai `system_ticketing_bioskop`. `Database.transaction()`
+mengatur search_path per transaksi tanpa fallback `public`; migration membuat schema dan
+menyimpan riwayat di dalamnya. Jangan menambahkan `SET search_path TO public` pada query
+aplikasi. SQL yang dijalankan langsung dari client perlu nama tabel lengkap atau
+`SET search_path TO system_ticketing_bioskop`.
+
 ## Menulis query
 
 Tuliskan SQL secara utuh dalam `repository.py` masing-masing fitur. Base `SQLRepository`
@@ -30,10 +38,10 @@ tidak ada query builder atau pembuatan SQL berdasarkan class model.
 connection.execute(
     """
     UPDATE customers
-    SET name = %s, updated_at = NOW()
-    WHERE id = %s
+    SET username = %s, updated_at = NOW()
+    WHERE customer_id = %s
     """,
-    (name, customer_id),
+    (username, customer_id),
 )
 ```
 
@@ -44,20 +52,24 @@ relasi; tidak ada lazy loading. Repository dapat memakai `class_row` untuk datac
 
 ## Konvensi domain awal
 
-- Booking: `pending`, `paid`, `cancelled`, `expired`.
-- Ticket: `reserved`, `paid`, `cancelled`, `expired`.
-- Payment: `pending`, `success`, `failed`; satu booking dapat memiliki beberapa percobaan.
-- Status disimpan sebagai string lowercase. Saat menulis SQL, kirim `status.value`.
+- Booking: `PENDING`, `PAID`, `CANCELLED`, `EXPIRED`.
+- Ticket: `RESERVED`, `ISSUED`, `CANCELLED`, `EXPIRED`.
+- Payment: `PENDING`, `SUCCESS`, `FAILED`; satu booking dapat memiliki beberapa percobaan.
+- Status disimpan sebagai string uppercase sesuai ERD. Saat menulis SQL, kirim `status.value`.
 - Gunakan `Decimal` dan `NUMERIC` untuk uang, serta datetime dengan timezone.
 - Harga pada tiket menyimpan harga saat pemesanan untuk mempertahankan histori.
 - Tiket aktif dilindungi partial unique index; pre-check saja tidak cukup untuk concurrency.
 - Hapus transaksi melalui transisi status. Hindari cascade delete pada histori.
-- Email dinormalisasi ke lowercase melalui service; script impor juga harus memakainya.
+- Username dan email wajib unik; email dinormalisasi ke lowercase melalui service; script impor juga harus memakainya.
 - Setiap query UPDATE harus mengatur `updated_at = NOW()` jika record berubah.
 
-Field awal merupakan kontrak usulan berdasarkan brief. Koordinasikan perubahan dengan
+Acuan field adalah `docs/ERD_Final_Sistem_Ticketing_Bioskop.drawio`. Koordinasikan perubahan
 ERD kelompok dan tambahkan file `migrations/NNNN_deskripsi.sql` berikutnya. Jangan mengubah
 migration yang sudah diterapkan, termasuk file trigger.
+
+Nama primary key SQL bersifat spesifik entitas (`customer_id`, `booking_id`, dan lainnya).
+Properti `.id` pada dataclass adalah alias baca untuk pemanggil Python. Kolom legacy
+tambahan tidak dihapus oleh migration, tetapi query aplikasi mengikuti ERD final.
 
 ## Penerapan OOP
 

@@ -42,7 +42,9 @@ Sistem dijalankan secara lokal melalui service Python dan skrip command-line dan
 
 ## 3. Database Design
 
-Mengacu pada ERD yang telah dirancang, sistem menggunakan 10 tabel utama.
+Mengacu pada `ERD_Final_Sistem_Ticketing_Bioskop.drawio`, sistem menggunakan 10 tabel utama. Seluruh tabel,
+sequence, function, trigger, dan riwayat migration proyek wajib berada dalam schema
+`system_ticketing_bioskop`. Pada laptop lokal, schema tersebut berada di database `postgres`.
 
 | Tabel | Fungsi |
 |---|---|
@@ -73,13 +75,17 @@ Mengacu pada ERD yang telah dirancang, sistem menggunakan 10 tabel utama.
 **Constraint penting:**
 
 - `profile.customer_id` wajib FOREIGN KEY, UNIQUE, dan NOT NULL.
-- Email pelanggan wajib unik.
+- Username dan email pelanggan wajib unik.
 - Kode booking wajib unik.
 - Nama studio unik dalam satu cabang bioskop.
 - Posisi kursi `(studio_id, seat_row, seat_number)` wajib unik.
 - Kombinasi `(showtime_id, seat_id)` tidak boleh memiliki lebih dari satu tiket aktif.
 - Kursi yang dipesan harus berasal dari studio yang digunakan jadwal tayang.
-- Seluruh monetary value wajib menggunakan tipe NUMERIC, bukan FLOAT.
+- Seluruh monetary value wajib menggunakan NUMERIC(12,2), bukan FLOAT.
+- Nama primary key mengikuti ERD, misalnya customer_id, booking_id, dan ticket_id.
+- Tiket aktif memakai status RESERVED atau ISSUED.
+- Seluruh tiket dalam satu booking wajib memakai showtime yang sama.
+- Maksimal satu payment berstatus SUCCESS per booking.
 - Harga, durasi, dan nominal pembayaran harus divalidasi.
 
 ## 4. Architecture & Code Structure
@@ -172,7 +178,7 @@ Modul reports tidak wajib memiliki dataclass tersendiri karena menggunakan data 
 4. Memilih satu atau beberapa kursi.
 5. Menghitung total harga pemesanan.
 6. Membuat kode booking unik.
-7. Membuat tiket dengan status `reserved`.
+7. Membuat tiket dengan status `RESERVED`.
 8. Membatalkan booking.
 9. Menerapkan waktu kedaluwarsa reservasi.
 10. Mencegah double booking.

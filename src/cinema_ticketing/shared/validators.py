@@ -11,7 +11,7 @@ def required_text(value: str, label: str, *, max_length: int = 120) -> str:
 
 
 def normalize_email(value: str) -> str:
-    value = required_text(value, "Email", max_length=254).lower()
+    value = required_text(value, "Email", max_length=160).lower()
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
         raise ValidationError("Format email tidak valid.")
     return value

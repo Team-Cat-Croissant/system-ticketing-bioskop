@@ -6,17 +6,17 @@ class CustomerRepository(SQLRepository[Customer]):
     model = Customer
     get_query = """
         SELECT
-            id, name, email, phone,
-            is_active, created_at, updated_at
+            customer_id, username, email,
+            phone, created_at
         FROM customers
-        WHERE id = %s
+        WHERE customer_id = %s
     """
     list_query = """
         SELECT
-            id, name, email, phone,
-            is_active, created_at, updated_at
+            customer_id, username, email,
+            phone, created_at
         FROM customers
-        ORDER BY id
+        ORDER BY customer_id
         LIMIT %s OFFSET %s
     """
 
@@ -24,24 +24,24 @@ class CustomerRepository(SQLRepository[Customer]):
         return self._fetch_one(
             """
             SELECT
-                id, name, email, phone,
-                is_active, created_at, updated_at
+                customer_id, username, email,
+                phone, created_at
             FROM customers
             WHERE email = %s
             """,
             (email,),
         )
 
-    def create(self, name: str, email: str, phone: str | None = None) -> Customer:
+    def create(self, username: str, email: str, phone: str | None = None) -> Customer:
         customer = self._fetch_one(
             """
-            INSERT INTO customers (name, email, phone)
+            INSERT INTO customers (username, email, phone)
             VALUES (%s, %s, %s)
             RETURNING
-                id, name, email, phone,
-                is_active, created_at, updated_at
+                customer_id, username, email,
+                phone, created_at
             """,
-            (name, email, phone),
+            (username, email, phone),
         )
         if customer is None:
             raise RuntimeError("INSERT customer tidak mengembalikan data.")
@@ -52,16 +52,16 @@ class ProfileRepository(SQLRepository[Profile]):
     model = Profile
     get_query = """
         SELECT
-            id, customer_id, address, birth_date,
-            created_at, updated_at
+            profile_id, customer_id, full_name,
+            description, about, created_at
         FROM profile
-        WHERE id = %s
+        WHERE profile_id = %s
     """
     list_query = """
         SELECT
-            id, customer_id, address, birth_date,
-            created_at, updated_at
+            profile_id, customer_id, full_name,
+            description, about, created_at
         FROM profile
-        ORDER BY id
+        ORDER BY profile_id
         LIMIT %s OFFSET %s
     """

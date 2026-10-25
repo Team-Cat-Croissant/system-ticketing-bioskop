@@ -6,16 +6,18 @@ class PaymentRepository(SQLRepository[Payment]):
     model = Payment
     get_query = """
         SELECT
-            id, booking_id, reference, method,
-            amount, status, created_at, updated_at
+            payment_id, booking_id, provider_reference,
+            payment_method, amount, status,
+            paid_at, created_at
         FROM payments
-        WHERE id = %s
+        WHERE payment_id = %s
     """
     list_query = """
         SELECT
-            id, booking_id, reference, method,
-            amount, status, created_at, updated_at
+            payment_id, booking_id, provider_reference,
+            payment_method, amount, status,
+            paid_at, created_at
         FROM payments
-        ORDER BY id
+        ORDER BY payment_id
         LIMIT %s OFFSET %s
     """

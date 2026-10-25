@@ -6,17 +6,19 @@ class BookingRepository(SQLRepository[Booking]):
     model = Booking
     get_query = """
         SELECT
-            id, code, customer_id, status,
-            total_amount, expires_at, created_at, updated_at
+            booking_id, customer_id, booking_code,
+            status, total_amount, expires_at,
+            created_at
         FROM bookings
-        WHERE id = %s
+        WHERE booking_id = %s
     """
     list_query = """
         SELECT
-            id, code, customer_id, status,
-            total_amount, expires_at, created_at, updated_at
+            booking_id, customer_id, booking_code,
+            status, total_amount, expires_at,
+            created_at
         FROM bookings
-        ORDER BY id
+        ORDER BY booking_id
         LIMIT %s OFFSET %s
     """
 
@@ -25,16 +27,18 @@ class TicketRepository(SQLRepository[Ticket]):
     model = Ticket
     get_query = """
         SELECT
-            id, booking_id, showtime_id, seat_id,
-            price, status, created_at, updated_at
+            ticket_id, booking_id, showtime_id,
+            seat_id, ticket_price, status,
+            issued_at, created_at
         FROM tickets
-        WHERE id = %s
+        WHERE ticket_id = %s
     """
     list_query = """
         SELECT
-            id, booking_id, showtime_id, seat_id,
-            price, status, created_at, updated_at
+            ticket_id, booking_id, showtime_id,
+            seat_id, ticket_price, status,
+            issued_at, created_at
         FROM tickets
-        ORDER BY id
+        ORDER BY ticket_id
         LIMIT %s OFFSET %s
     """

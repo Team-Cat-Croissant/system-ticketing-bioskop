@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from psycopg import Connection
 from psycopg.conninfo import conninfo_to_dict
 
-from cinema_ticketing.core.config import Settings
+from cinema_ticketing.core.config import DATABASE_SCHEMA, Settings
 from cinema_ticketing.database.connection import Database
 
 TABLES = {
@@ -57,6 +57,10 @@ def database():
             pytest.fail("DATABASE_URL dan TEST_DATABASE_URL harus memakai database berbeda.")
     with psycopg.connect(settings.database_url, autocommit=True, connect_timeout=5) as connection:
         with connection.transaction(force_rollback=True):
+            connection.execute(
+                "SELECT set_config('search_path', %s, true)",
+                (f"{DATABASE_SCHEMA}, pg_temp",),
+            )
             tables = {
                 row[0]
                 for row in connection.execute("""

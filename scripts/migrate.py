@@ -6,7 +6,7 @@ from pathlib import Path
 
 from psycopg import Error
 
-from cinema_ticketing.core.config import Settings
+from cinema_ticketing.core.config import DATABASE_SCHEMA, Settings
 from cinema_ticketing.core.exceptions import ConfigurationError
 from cinema_ticketing.database.connection import Database
 from cinema_ticketing.database.migrations import apply_migrations
@@ -31,6 +31,7 @@ def main() -> int:
             file=sys.stderr,
         )
         raise  # Sertakan detail statement/constraint untuk debugging pengembang.
+    print(f"Schema: {DATABASE_SCHEMA}")
     print("Migration diterapkan: " + ", ".join(applied) if applied else "Skema sudah terbaru.")
     return 0
 

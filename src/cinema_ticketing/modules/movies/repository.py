@@ -6,17 +6,19 @@ class MovieRepository(SQLRepository[Movie]):
     model = Movie
     get_query = """
         SELECT
-            id, title, synopsis, duration_minutes,
-            age_rating, is_active, created_at, updated_at
+            movie_id, title, duration_minutes,
+            genre, age_rating, is_active,
+            created_at
         FROM movies
-        WHERE id = %s
+        WHERE movie_id = %s
     """
     list_query = """
         SELECT
-            id, title, synopsis, duration_minutes,
-            age_rating, is_active, created_at, updated_at
+            movie_id, title, duration_minutes,
+            genre, age_rating, is_active,
+            created_at
         FROM movies
-        ORDER BY id
+        ORDER BY movie_id
         LIMIT %s OFFSET %s
     """
 
@@ -25,18 +27,18 @@ class ShowtimeRepository(SQLRepository[Showtime]):
     model = Showtime
     get_query = """
         SELECT
-            id, movie_id, studio_id, starts_at,
-            ends_at, base_price, is_active, created_at,
-            updated_at
+            showtime_id, movie_id, studio_id,
+            starts_at, ends_at, base_price,
+            status, created_at
         FROM showtimes
-        WHERE id = %s
+        WHERE showtime_id = %s
     """
     list_query = """
         SELECT
-            id, movie_id, studio_id, starts_at,
-            ends_at, base_price, is_active, created_at,
-            updated_at
+            showtime_id, movie_id, studio_id,
+            starts_at, ends_at, base_price,
+            status, created_at
         FROM showtimes
-        ORDER BY id
+        ORDER BY showtime_id
         LIMIT %s OFFSET %s
     """
