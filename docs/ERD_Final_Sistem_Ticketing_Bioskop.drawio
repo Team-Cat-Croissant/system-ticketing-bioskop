@@ -594,7 +594,7 @@
         <mxCell id="note_reporting_body" value="&lt;b&gt;SQL JOIN + agregasi:&lt;/b&gt; pendapatan per hari/cabang, tiket per film, tingkat okupansi tiap showtime, rasio keberhasilan payment.&lt;br&gt;&lt;br&gt;&lt;b&gt;Riwayat transaksi:&lt;/b&gt; tickets.ticket_price menyimpan snapshot harga pembelian. Query hanya menghitung transaksi yang dibayar dan valid." style="text;html=1;whiteSpace=wrap;overflow=hidden;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#40576D;" vertex="1" parent="1">
           <mxGeometry x="2066" y="1482" width="638" height="192" as="geometry" />
         </mxCell>
-        <mxCell id="footer" value="Desain akhir untuk 4 modul tim: (1) Customer &amp; Foundation   (2) Cinema/Movie/Showtime   (3) Booking/Ticket   (4) Payment/Report.  Pembatalan status dan audit riwayat lebih disarankan daripada DELETE transaksi." style="text;html=1;whiteSpace=wrap;overflow=hidden;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontStyle=0;fontColor=#71869A;" vertex="1" parent="1">
+        <mxCell id="footer" value="Pemilik domain: Yusep (Customer &amp;amp; Foundation), Falih (Cinema/Movie/Showtime), Adam (Booking/Ticket), Dimas (Payment/Report). Implementasi dan bukti kontribusi dikerjakan masing-masing anggota." style="text;html=1;whiteSpace=wrap;overflow=hidden;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=14;fontStyle=0;fontColor=#71869A;" vertex="1" parent="1">
           <mxGeometry x="75" y="1753" width="2650" height="45" as="geometry" />
         </mxCell>
       </root>
