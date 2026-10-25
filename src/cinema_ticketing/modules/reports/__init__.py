@@ -1,1 +1,1 @@
-"""Reporting tanpa tabel tersendiri — Anggota 4."""
+"""Reporting tanpa tabel tersendiri — owner: Dimas; tugas rinci di docs/TEAM_TASKS.md."""

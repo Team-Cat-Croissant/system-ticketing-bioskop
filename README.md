@@ -8,6 +8,28 @@ Class di `models.py` adalah dataclass Python untuk membawa hasil query. Nama kol
 dan FK mengikuti [ERD final](docs/ERD_Final_Sistem_Ticketing_Bioskop.drawio); kolom legacy
 versi sebelumnya dipertahankan di database untuk menjaga data yang sudah ada.
 
+## Panduan tim
+
+| Dokumen | Isi |
+|---|---|
+| [Desain boilerplate](docs/ARCHITECTURE.md) | Layer, dependency, kontrak target, dan status kode yang sudah ada |
+| [Pembagian tugas](docs/TEAM_TASKS.md) | Ownership Yusep, Falih, Adam, Dimas serta checklist pekerjaan |
+| [Workflow Git](docs/GIT_WORKFLOW.md) | Branch, PR, review, dan koordinasi migration |
+| [Panduan pengembangan](docs/DEVELOPMENT.md) | Konvensi teknis dan batas transaksi |
+| [Migration lokal](docs/MIGRATIONS.md) | Koneksi PostgreSQL, schema, dan perintah migration |
+| [Log kontribusi](docs/CONTRIBUTION_LOG.md) | Tempat anggota mencatat bukti pekerjaannya sendiri |
+
+**Status:** repository adalah fondasi awal. Revisi desain/pembagian tugas tidak menambah
+implementasi fitur anggota, termasuk Yusep. Kode dan tes yang sudah tersedia sebelum revisi
+menjadi baseline untuk ditinjau dan dilanjutkan pemilik domain; bukan klaim seluruh fitur selesai.
+
+| Anggota | Domain utama | Branch fitur |
+|---|---|---|
+| Yusep | Core, database, shared, customer/profile; koordinator integrasi | `feature/customer-management` |
+| Falih | Cinema, studio, seat, movie, showtime | `feature/cinema-showtime` |
+| Adam | Booking, ticket, reservasi/cancel/expiry | `feature/booking-ticket` |
+| Dimas | Payment, reports, SQL domain pembayaran/laporan | `feature/payment-reporting` |
+
 ## Menjalankan proyek
 
 Jalankan dari direktori repository `system-ticketing-bioskop`.
@@ -46,16 +68,16 @@ tabel saat startup. Fitur domain dipanggil melalui service Python oleh anggota t
 ```text
 src/cinema_ticketing/
 ├── main.py                 # Entry point CLI dan pemeriksaan koneksi
-├── core/                   # Settings, exception, enum status
-├── database/               # Koneksi psycopg, transaksi, runner migration
-├── shared/                 # Repository ABC, pembacaan data, validasi
+├── core/                   # Yusep: settings, exception, enum
+├── database/               # Yusep: koneksi, transaksi, migration
+├── shared/                 # Yusep: kontrak dan helper bersama
 └── modules/
-    ├── customers/          # Anggota 1: Customer, Profile, fondasi
-    ├── cinemas/            # Anggota 2: Cinema, Studio, Seat
-    ├── movies/             # Anggota 2: Movie, Showtime
-    ├── bookings/           # Anggota 3: Booking, Ticket
-    ├── payments/           # Anggota 4: Payment
-    └── reports/            # Anggota 4: query laporan, tanpa tabel baru
+    ├── customers/          # Yusep: Customer dan Profile
+    ├── cinemas/            # Falih: Cinema, Studio, Seat
+    ├── movies/             # Falih: Movie, Showtime
+    ├── bookings/           # Adam: Booking, Ticket
+    ├── payments/           # Dimas: Payment
+    └── reports/            # Dimas: query laporan, tanpa tabel baru
 migrations/                 # SQL CREATE TABLE, constraint, index, trigger
 sql/                        # Contoh query JOIN/agregasi untuk dokumentasi SBD
 scripts/                    # Migrasi, seed, inisialisasi database tes
@@ -97,9 +119,9 @@ f-string atau operator `%`. Relasi ditelusuri menggunakan JOIN eksplisit; datacl
 memiliki lazy loading, session tracking, atau operasi database otomatis.
 Lihat [parameter query psycopg](https://www.psycopg.org/psycopg3/docs/basic/params.html).
 
-## Cakupan boilerplate
+## Cakupan baseline
 
-Sudah tersedia:
+Fondasi yang telah tersedia sebelum revisi desain:
 
 - Sepuluh dataclass dan skema SQL dengan timestamp, `NUMERIC(12,2)` untuk uang,
   foreign key, unique, check constraint, serta status yang dibatasi CHECK.
@@ -123,7 +145,7 @@ Expiry harus mengubah status booking **dan tiket** secara atomik agar kursi dapa
 ulang. Pembayaran juga harus memperbarui payment, booking, dan seluruh tiket dalam satu
 transaksi. Query UPDATE nantinya harus menyertakan `updated_at = NOW()`.
 
-## Menggunakan service
+## Contoh pemakaian baseline
 
 ```python
 from cinema_ticketing.core.config import Settings
@@ -138,7 +160,9 @@ print(service.list(limit=20))
 
 Jalankan dari root repository setelah menyiapkan `.env` dan menerapkan migrasi. Email dan username
 pelanggan harus unik; gunakan nilai lain ketika mencoba membuat pelanggan berikutnya.
-Service fitur lainnya masih menjadi fondasi untuk dilengkapi tim.
+Service fitur lainnya masih menjadi fondasi untuk dilengkapi tim. Status per domain dan
+batas pekerjaan terdapat di [ARCHITECTURE.md](docs/ARCHITECTURE.md); seluruh tugas target
+anggota terdapat di [TEAM_TASKS.md](docs/TEAM_TASKS.md).
 
 ## Pengujian
 
@@ -188,6 +212,7 @@ Tabel yang masih berada di `public` tidak otomatis dipindahkan; lihat panduan mi
 `postgresql+psycopg://` masih diterima untuk kompatibilitas; contoh baru memakai
 `postgresql://`. SQLAlchemy dan Alembic tidak lagi menjadi dependency atau dipakai aplikasi.
 
-Gunakan feature branch sesuai brief dan PR ke `develop`; `main` menyimpan versi stabil.
-Lihat [panduan pengembangan](docs/DEVELOPMENT.md) dan
-[brief proyek](docs/Cinema%20Ticketing%20Management%20System.md).
+Gunakan feature branch milik anggota dan PR ke `develop`; `main` menyimpan versi stabil.
+Ikuti [workflow Git](docs/GIT_WORKFLOW.md) untuk review, proteksi branch, dan kondisi awal
+remote. [Brief proyek](docs/Cinema%20Ticketing%20Management%20System.md) berisi target akhir
+akademik, bukan daftar implementasi yang dinyatakan selesai.

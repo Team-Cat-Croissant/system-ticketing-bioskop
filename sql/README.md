@@ -1,5 +1,9 @@
 # SQL PostgreSQL
 
+Owner domain SQL pembayaran/laporan: **Dimas**. Query dan trigger contoh di direktori ini
+sudah ada dalam baseline. Peninjauan, pelengkapan, dan pembuktian pemakaiannya merupakan
+pekerjaan anggota sesuai [TEAM_TASKS.md](../docs/TEAM_TASKS.md).
+
 Definisi skema yang dijalankan aplikasi ada dalam `migrations/*.sql`. Gunakan
 `python -m scripts.migrate` untuk menerapkannya dan mencatat checksum. File yang sudah
 diterapkan tidak boleh diubah; tambahkan migration berikutnya.

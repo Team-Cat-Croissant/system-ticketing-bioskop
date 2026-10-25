@@ -1,1 +1,1 @@
-"""Customer dan profile — Anggota 1."""
+"""Customer dan profile — owner: Yusep; tugas rinci di docs/TEAM_TASKS.md."""

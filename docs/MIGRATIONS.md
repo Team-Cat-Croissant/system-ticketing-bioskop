@@ -1,5 +1,9 @@
 # Migrasi ke schema system_ticketing_bioskop
 
+Panduan ini menjelaskan fondasi migration yang sudah tersedia. Yusep mengoordinasikan
+infrastruktur dan nomor migration; pemilik perubahan domain mengusulkan SQL-nya melalui
+PR. Lihat [pembagian tugas](TEAM_TASKS.md) dan [desain boilerplate](ARCHITECTURE.md).
+
 ## Koneksi lokal laptop
 
 | Pengaturan | Nilai |

@@ -1,5 +1,9 @@
 # Kontrak pengembangan
 
+Desain layer dan status baseline ada di [ARCHITECTURE.md](ARCHITECTURE.md). Ownership serta
+backlog bernama ada di [TEAM_TASKS.md](TEAM_TASKS.md). Dokumen ini hanya menetapkan konvensi
+untuk pekerjaan anggota; tidak menyatakan tugas domain telah diimplementasikan.
+
 ## Batas setiap layer
 
 1. CLI atau skrip memanggil service dan menampilkan hasil/error; tidak memuat aturan bisnis.
@@ -82,13 +86,15 @@ tambahan tidak dihapus oleh migration, tetapi query aplikasi mengikuti ERD final
 Dataclass tidak menggantikan aturan bisnis. Service tetap menjadi tempat validasi,
 perhitungan, transisi status, dan orchestration transaksi.
 
-## Pekerjaan lanjutan
+## Pekerjaan dan integrasi anggota
 
-| Anggota | Fokus berikutnya |
-|---|---|
-| 1 | Lengkapi CRUD customer/profile, pencarian, detail, nonaktifkan customer |
-| 2 | CRUD cinema/studio/seat/movie/showtime dan validasi bentrok jadwal |
-| 3 | Booking atomik multi-kursi, expiry, cancel, dan tes concurrency |
-| 4 | Payment atomik, retry pembayaran, query laporan, dashboard |
+| Pemilik | Fokus | Koordinasi lintas domain |
+|---|---|---|
+| Yusep | Core, database, shared, customer/profile | Kontrak bersama, migration, review integrasi |
+| Falih | Cinema, studio, kursi, movie, showtime | Data jadwal/ketersediaan kursi untuk Adam |
+| Adam | Booking/ticket, reservasi, cancel, expiry | Kontrak perubahan status bersama Dimas |
+| Dimas | Payment, retry, histori, query laporan | Mutasi payment/booking/ticket dalam satu transaksi |
 
-Semua anggota menambahkan tes modul, dokumentasi akademik, dan log kontribusi mingguan.
+Checklist dan deliverable lengkap hanya ditetapkan di [TEAM_TASKS.md](TEAM_TASKS.md).
+Setiap anggota menulis tes domain serta [log kontribusinya](CONTRIBUTION_LOG.md).
+Gunakan [workflow Git](GIT_WORKFLOW.md); penggabungan memerlukan PR dan review anggota lain.
