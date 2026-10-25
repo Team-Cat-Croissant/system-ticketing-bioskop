@@ -1,0 +1,154 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-10-26T00:00:00.000Z" agent="ChatGPT" version="24.7.17" type="device" compressed="false">
+  <diagram id="usecases" name="03 - UML Use Case Pengguna">
+    <mxGraphModel dx="1400" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1960" pageHeight="1450" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="usecases_header" value="" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#1F3B59;strokeColor=#1F3B59;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="45" y="28" width="1870" height="103" as="geometry" />
+        </mxCell>
+        <mxCell id="usecases_title" value="03  UML USE CASE  ·  AKTOR &amp;amp; FITUR" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;strokeWidth=2;align=left;verticalAlign=middle;fontSize=26;fontStyle=1;fontColor=#FFFFFF;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;strokeWidth=0;fillColor=none;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="75" y="43" width="1700" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="usecases_subtitle" value="Kebutuhan stakeholder domain didemonstrasikan melalui script Python dan automated testing | Rancangan target" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;strokeWidth=2;align=left;verticalAlign=middle;fontSize=13;fontStyle=0;fontColor=#D7E7F4;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;strokeWidth=0;fillColor=none;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="76" y="90" width="1740" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_system" value="" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#F9FBFE;strokeColor=#275D8B;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;dashed=1;dashPattern=8 5;strokeWidth=2.5;" vertex="1" parent="1">
+          <mxGeometry x="341" y="173" width="1292" height="1177" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_title" value="CINEMA TICKETING MANAGEMENT SYSTEM" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#1F3B59;strokeColor=#1F3B59;strokeWidth=2;align=center;verticalAlign=middle;fontSize=21;fontStyle=1;fontColor=#FFFFFF;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="534" y="186" width="912" height="49" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_cashier_figure" value="" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;fillColor=none;strokeColor=#275D8B;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="98" y="550" width="94" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_cashier_lbl" value="PETUGAS / KASIR" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;strokeWidth=2;align=center;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#275D8B;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;strokeWidth=0;fillColor=none;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="62" y="695" width="166" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_admin_figure" value="" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;fillColor=none;strokeColor=#087E8B;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="1730" y="275" width="94" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_admin_lbl" value="ADMIN OPERASIONAL" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;strokeWidth=2;align=center;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#087E8B;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;strokeWidth=0;fillColor=none;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="1694" y="420" width="166" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_manager_figure" value="" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;fillColor=none;strokeColor=#A9651C;strokeWidth=3;" vertex="1" parent="1">
+          <mxGeometry x="1735" y="965" width="94" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_manager_lbl" value="MANAJER" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;strokeWidth=2;align=center;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#A9651C;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;strokeWidth=0;fillColor=none;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="1699" y="1110" width="166" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_customer" value="Kelola customer dan profile 1:1&lt;br&gt;Yusep" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E8F2FB;strokeColor=#275D8B;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="416" y="310" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_browse" value="Query film &amp;amp; jadwal&lt;br&gt;Falih" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E8F2FB;strokeColor=#275D8B;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="416" y="464" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_seats" value="Query kursi tersedia&lt;br&gt;Falih" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E8F2FB;strokeColor=#275D8B;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="416" y="618" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_booking" value="Reservasi booking/ticket&lt;br&gt;Adam" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E9F8F8;strokeColor=#087E8B;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="416" y="772" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_pay" value="Simulasi pembayaran&lt;br&gt;Dimas" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#EAF7F0;strokeColor=#1D7A5A;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="416" y="926" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_cancel" value="Cancel booking / retry payment&lt;br&gt;Adam + Dimas" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FDEEEE;strokeColor=#B64949;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="416" y="1080" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_cinema" value="Kelola cinema, studio, kursi&lt;br&gt;Falih" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E8F2FB;strokeColor=#275D8B;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="310" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_movie" value="Kelola katalog movie&lt;br&gt;Falih" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E8F2FB;strokeColor=#275D8B;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="464" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_showtime" value="Kelola showtime &amp;amp; harga&lt;br&gt;Falih" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E8F2FB;strokeColor=#275D8B;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="618" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_report1" value="Query pendapatan&lt;br&gt;Dimas" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFF4E5;strokeColor=#A9651C;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="849" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_report2" value="Query film &amp;amp; okupansi&lt;br&gt;Dimas" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFF4E5;strokeColor=#A9651C;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="1010" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_report3" value="Query performa payment&lt;br&gt;Dimas" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#FFF4E5;strokeColor=#A9651C;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="1240" y="1170" width="320" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_check" value="Validasi kursi &amp;amp;&lt;br&gt;integritas data" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E9F8F8;strokeColor=#087E8B;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="833" y="628" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_reserve" value="Simpan booking + tiket&lt;br&gt;dalam 1 transaksi" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E9F8F8;strokeColor=#087E8B;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="833" y="780" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_commitpay" value="Update pembayaran,&lt;br&gt;booking &amp;amp; tiket (ACID)" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#EAF7F0;strokeColor=#1D7A5A;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="833" y="956" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_issue" value="Ambil data tiket terbit" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;fillColor=#EAF7F0;strokeColor=#1D7A5A;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="833" y="1135" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_c_0" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#275D8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.47;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_cashier_figure" target="uc_customer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_c_1" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#275D8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.47;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_cashier_figure" target="uc_browse">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_c_2" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#275D8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.47;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_cashier_figure" target="uc_seats">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_c_3" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#275D8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.47;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_cashier_figure" target="uc_booking">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_c_4" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#275D8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.47;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_cashier_figure" target="uc_pay">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_c_5" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#275D8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.47;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_cashier_figure" target="uc_cancel">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_a_0" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#087E8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_admin_figure" target="uc_cinema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_a_1" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#087E8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_admin_figure" target="uc_movie">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_a_2" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#087E8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_admin_figure" target="uc_showtime">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_r_0" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#A9651C;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#A9651C;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_manager_figure" target="uc_report1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_r_1" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#A9651C;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#A9651C;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_manager_figure" target="uc_report2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uca_r_2" value="" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#A9651C;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#A9651C;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;endArrow=none;startArrow=none;strokeWidth=2;" edge="1" parent="1" source="uc_manager_figure" target="uc_report3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_include_validate" value="«include»" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#087E8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=7 4;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=open;endFill=0;" edge="1" parent="1" source="uc_booking" target="uc_check">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_include_reserve" value="«include»" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#087E8B;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=7 4;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=open;endFill=0;" edge="1" parent="1" source="uc_booking" target="uc_reserve">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_include_payment" value="«include»" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#1D7A5A;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#1D7A5A;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=7 4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=open;endFill=0;" edge="1" parent="1" source="uc_pay" target="uc_commitpay">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_issuepay" value="«setelah sukses»" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeColor=#1D7A5A;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#1D7A5A;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=7 4;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;endArrow=open;endFill=0;" edge="1" parent="1" source="uc_pay" target="uc_issue">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="812" y="995" />
+              <mxPoint x="812" y="1179" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="uc_legend" value="Peran menggambarkan kebutuhan bisnis, bukan implementasi autentikasi. Operasi didemonstrasikan melalui script/test; ERD belum memuat staff, credentials, atau permissions." style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;strokeWidth=2;align=left;verticalAlign=middle;fontSize=14;fontStyle=0;fontColor=#53677A;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;strokeWidth=0;fillColor=none;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="375" y="1270" width="1200" height="63" as="geometry" />
+        </mxCell>
+        <mxCell id="usecases_footbg" value="" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=#E8F2FB;strokeColor=#CFDEEF;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontColor=#1D3046;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" vertex="1" parent="1">
+          <mxGeometry x="62" y="1374" width="1830" height="49" as="geometry" />
+        </mxCell>
+        <mxCell id="usecases_foot" value="Rancangan target tiap pemilik domain. Alur bisnis: customers → bookings → tickets; bookings → payments. Keberadaan use case tidak menandakan fitur telah selesai." style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;strokeWidth=2;align=left;verticalAlign=middle;fontSize=14;fontStyle=0;fontColor=#1F3B59;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;strokeWidth=0;fillColor=none;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="79" y="1380" width="1795" height="36" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -11,6 +11,10 @@
 
 ## 1. Project Overview
 
+Dokumen ini berisi target pengembangan tim, bukan pernyataan seluruh fitur sudah tersedia.
+Revisi pembagian tugas hanya memperjelas ownership dan tidak mengerjakan implementasi
+anggota mana pun, termasuk Yusep.
+
 Cinema Ticketing Management System adalah sistem berbasis modul Python untuk mengelola operasional pemesanan tiket bioskop, mulai dari manajemen pelanggan, film, studio, jadwal tayang, pemilihan kursi, reservasi tiket, pembayaran, hingga laporan transaksi.
 
 Sistem dikembangkan menggunakan pendekatan **Object-Oriented Programming (OOP)** dengan arsitektur modular, sehingga masing-masing fitur dapat dikembangkan secara independen oleh anggota kelompok.
@@ -123,101 +127,24 @@ Modul reports tidak wajib memiliki dataclass tersendiri karena menggunakan data 
 
 ## 5. Pembagian Tugas Anggota
 
-### ANGGOTA 1 — Customer Management & Project Foundation
+| Anggota | Domain dan ownership | Deliverable target |
+|---|---|---|
+| Yusep | Core System & Customer Management: `core/`, `database/`, `shared/`, `customers/`; koordinator integrasi | Fondasi yang ditinjau, customer/profile service dan repository, migration terkait, unit/integration test |
+| Falih | Cinema, Movie & Showtime Management: `cinemas/`, `movies/` | CRUD domain, harga, validasi jadwal, query ketersediaan kursi, unit/integration test |
+| Adam | Booking & Ticket Transaction: `bookings/` | Reservasi, total harga, kode booking, cancel/expiry, transaksi ACID, concurrency/rollback test |
+| Dimas | Payment & Reporting: `payments/`, `reports/`, `sql/` | Simulasi payment, retry, histori, status atomik, query laporan, trigger/procedure, integration test |
 
-**Scope:** Customer, Profile, Core System.
+Path modul fitur berada di `src/cinema_ticketing/modules/`. Checklist, batas mutasi tabel,
+kontrak lintas domain, dan urutan kerja ada di [TEAM_TASKS.md](TEAM_TASKS.md).
+Desain layer serta inventaris baseline ada di [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Fitur:**
-1. CRUD data pelanggan.
-2. CRUD profil pelanggan.
-3. Implementasi relasi Customer–Profile 1:1.
-4. Validasi email, nomor telepon, dan data pelanggan.
-5. Customer listing, search, dan detail profile.
-6. Setup project Python dan dependency.
-7. Konfigurasi koneksi database.
-8. Setup psycopg, migrasi SQL, dan entry point CLI.
-9. Menyediakan CLI untuk pemeriksaan koneksi database.
-
-**Output:**
-- Modul customer dan profile berjalan.
-- Koneksi PostgreSQL tersedia.
-- Migration database awal.
-- Entry point CLI dan service dasar.
-- Unit test customer/profile.
-
-### ANGGOTA 2 — Cinema, Movie & Showtime Management
-
-**Scope:** Cinema, Studio, Seat, Movie, Showtime.
-
-**Fitur:**
-1. CRUD cabang bioskop.
-2. CRUD studio.
-3. CRUD dan konfigurasi kursi.
-4. CRUD katalog film.
-5. CRUD jadwal tayang.
-6. Pengaturan harga dasar tiket.
-7. Validasi jadwal agar tidak bentrok pada studio yang sama.
-8. Menampilkan daftar film dan jadwal tayang.
-9. Menampilkan layout kursi berdasarkan studio.
-
-**Output:**
-- Modul manajemen bioskop.
-- Modul katalog film.
-- Modul jadwal tayang.
-- Query dan data layout kursi.
-- Unit test validasi jadwal dan kursi.
-
-### ANGGOTA 3 — Booking & Ticket Management
-
-**Scope:** Bookings, Tickets, Reservation Transaction.
-
-**Fitur:**
-1. Membuat booking pelanggan.
-2. Memilih film dan jadwal tayang.
-3. Menampilkan ketersediaan kursi.
-4. Memilih satu atau beberapa kursi.
-5. Menghitung total harga pemesanan.
-6. Membuat kode booking unik.
-7. Membuat tiket dengan status `RESERVED`.
-8. Membatalkan booking.
-9. Menerapkan waktu kedaluwarsa reservasi.
-10. Mencegah double booking.
-11. Mengimplementasikan transaksi ACID untuk reservasi kursi.
-
-**Output:**
-- Modul booking dan ticket.
-- Service pemesanan kursi.
-- Validasi booking.
-- Database transaction dan rollback.
-- Unit/integration test untuk concurrent booking.
-
-### ANGGOTA 4 — Payment, Reporting & SQL Logic
-
-**Scope:** Payments, Reports, Database Procedures.
-
-**Fitur:**
-1. Mencatat pembayaran pelanggan.
-2. Mendukung beberapa percobaan pembayaran pada satu booking.
-3. Mengimplementasikan simulasi pembayaran berhasil/gagal.
-4. Memvalidasi total pembayaran.
-5. Memperbarui status payment, booking, dan ticket.
-6. Menampilkan riwayat pembayaran.
-7. Membuat laporan pendapatan per periode.
-8. Membuat laporan film paling banyak dipesan.
-9. Membuat laporan okupansi kursi.
-10. Menulis query JOIN, subquery, dan agregasi.
-11. Membuat minimal satu trigger atau stored procedure.
-
-**Output:**
-- Modul pembayaran.
-- Service dan hasil query laporan transaksi.
-- SQL query kompleks.
-- Trigger/stored procedure.
-- Unit test pembayaran dan reporting.
+Semua deliverable pada tabel adalah pekerjaan pemiliknya. Keberadaan contoh create/list,
+constraint database, atau tes fondasi tidak menandakan seluruh tugas anggota telah selesai.
+Yusep adalah koordinator integrasi; tugas Falih, Adam, dan Dimas tetap dikerjakan pemiliknya.
 
 ## 6. Transactional Business Flow (ACID)
 
-Alur transaksi utama sistem adalah sebagai berikut:
+Alur target berikut harus dikembangkan dan dibuktikan oleh pemilik domain masing-masing:
 
 1. Customer memilih film, jadwal, dan kursi.
 2. Sistem memvalidasi ketersediaan kursi pada jadwal tersebut.
@@ -245,7 +172,7 @@ Untuk kebutuhan transaksi, gunakan PostgreSQL transaction dengan koneksi psycopg
 
 ## 7. Minimum Functional Features
 
-Operasi berikut disediakan melalui service Python dan query SQL:
+Operasi berikut ditargetkan untuk dikembangkan melalui service Python dan query SQL:
 
 1. Pengelolaan Customer dan Profile.
 2. Pengelolaan Cinema, Studio, dan Seat.
@@ -300,6 +227,8 @@ Setiap anggota wajib memperbarui log kontribusi mingguan dan melakukan commit pa
 
 ## 11. Git Workflow
 
+Acuan rinci: [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
+
 Branch utama:
 
 - `main` — Versi aplikasi stabil.
@@ -307,12 +236,14 @@ Branch utama:
 
 Feature branch:
 
-- `feature/customer-management`
-- `feature/cinema-showtime`
-- `feature/booking-ticket`
-- `feature/payment-reporting`
+- `feature/customer-management` — Yusep
+- `feature/cinema-showtime` — Falih
+- `feature/booking-ticket` — Adam
+- `feature/payment-reporting` — Dimas
 
-Seluruh perubahan fitur dilakukan melalui Pull Request ke `develop`, ditinjau, dan diuji sebelum digabung.
+Tidak ada push langsung ke `main`/`develop`. Seluruh perubahan fitur melalui Pull Request
+ke `develop`, lolos tes, dan ditinjau minimal satu anggota lain sebelum digabung.
+Yusep mengoordinasikan integrasi. Pengaturan proteksi branch perlu diaktifkan admin repository.
 
 Perubahan database wajib menggunakan file migrasi SQL berurutan yang dijalankan melalui runner Python. File migrasi yang sudah diterapkan tidak boleh diubah. Anggota tidak boleh mengubah skema utama secara sepihak tanpa koordinasi.
 
@@ -334,7 +265,7 @@ Seluruh anggota berkontribusi dalam penyusunan dokumen akhir berikut:
 
 ## 13. Definition of Done
 
-Proyek dinyatakan selesai apabila:
+Daftar berikut adalah kriteria hasil akhir yang perlu dibuktikan tim:
 
 - Service dan skrip command-line dapat dijalankan secara lokal.
 - Database PostgreSQL terhubung dengan baik.
