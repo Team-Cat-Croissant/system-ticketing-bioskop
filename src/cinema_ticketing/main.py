@@ -9,9 +9,16 @@ from cinema_ticketing.database.connection import Database
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Cinema Ticketing Management System")
-    parser.add_argument("--check-db", action="store_true", help="Periksa koneksi tanpa membuka GUI")
+    parser = argparse.ArgumentParser(
+        description="Cinema Ticketing Management System — boilerplate service dan SQL.",
+        epilog="Migrasi: python -m scripts.migrate | Seed: python -m scripts.seed",
+    )
+    parser.add_argument("--check-db", action="store_true", help="Periksa koneksi PostgreSQL")
     args = parser.parse_args()
+    if not args.check_db:
+        parser.print_help()
+        return 0
+
     try:
         settings = Settings.from_env()
     except ConfigurationError as exc:
@@ -19,29 +26,12 @@ def main() -> int:
         return 1
 
     database = Database(settings)
-    if args.check_db:
-        try:
-            database.check_connection()
-        except DatabaseError:
-            print("Koneksi PostgreSQL gagal. Periksa DATABASE_URL dan server.", file=sys.stderr)
-            return 1
-        print("Koneksi PostgreSQL berhasil.")
-        return 0
-
-    # Headless commands tidak memerlukan instalasi Tkinter.
     try:
-        import tkinter as tk
-
-        from cinema_ticketing.ui.main_window import MainWindow
-    except ImportError:
-        print("Tkinter belum tersedia. Instal paket python3-tk untuk Python Anda.", file=sys.stderr)
+        database.check_connection()
+    except DatabaseError:
+        print("Koneksi PostgreSQL gagal. Periksa DATABASE_URL dan server.", file=sys.stderr)
         return 1
-    try:
-        window = MainWindow(database, settings.app_name)
-    except tk.TclError:
-        print("GUI memerlukan sesi desktop/display yang aktif.", file=sys.stderr)
-        return 1
-    window.mainloop()
+    print("Koneksi PostgreSQL berhasil.")
     return 0
 
 

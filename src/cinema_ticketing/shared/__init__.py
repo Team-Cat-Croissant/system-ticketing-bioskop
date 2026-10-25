@@ -1,1 +1,1 @@
-"""Kontrak repository, service dasar, dan komponen GUI bersama."""
+"""Kontrak repository, service dasar, dan validator bersama."""

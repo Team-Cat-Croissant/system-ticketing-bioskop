@@ -2,7 +2,7 @@
 ## Cinema Ticketing Management System
 **Mata Kuliah:** Sistem Basis Data (SBD) & Pemrograman Berorientasi Objek (PBO)
 
-**Platform:** Desktop Application  
+**Platform:** Modul Python dan command-line\
 **Bahasa:** Python 3.11+  
 **Database:** PostgreSQL  
 **Jumlah Anggota:** 4 Orang
@@ -11,11 +11,11 @@
 
 ## 1. Project Overview
 
-Cinema Ticketing Management System adalah aplikasi desktop untuk mengelola operasional pemesanan tiket bioskop, mulai dari manajemen pelanggan, film, studio, jadwal tayang, pemilihan kursi, reservasi tiket, pembayaran, hingga laporan transaksi.
+Cinema Ticketing Management System adalah sistem berbasis modul Python untuk mengelola operasional pemesanan tiket bioskop, mulai dari manajemen pelanggan, film, studio, jadwal tayang, pemilihan kursi, reservasi tiket, pembayaran, hingga laporan transaksi.
 
 Sistem dikembangkan menggunakan pendekatan **Object-Oriented Programming (OOP)** dengan arsitektur modular, sehingga masing-masing fitur dapat dikembangkan secara independen oleh anggota kelompok.
 
-Fokus utama proyek bukan pada kompleksitas tampilan, melainkan pada:
+Fokus utama proyek adalah:
 
 - Implementasi basis data relasional yang ternormalisasi hingga 3NF.
 - Penerapan CRUD pada entitas utama.
@@ -29,7 +29,7 @@ Fokus utama proyek bukan pada kompleksitas tampilan, melainkan pada:
 | Komponen | Teknologi |
 |---|---|
 | Programming Language | Python 3.11+ |
-| Desktop Interface | Tkinter + ttk |
+| Entry Point | CLI pemeriksaan koneksi dan service Python |
 | Relational Database | PostgreSQL |
 | Database Driver | psycopg 3 dengan query SQL eksplisit |
 | Database Migration | File SQL berurutan + runner Python |
@@ -38,7 +38,7 @@ Fokus utama proyek bukan pada kompleksitas tampilan, melainkan pada:
 | Version Control | Git & GitHub |
 | Architecture | Modular Service–Repository Pattern |
 
-Aplikasi dijalankan secara lokal sebagai desktop application dan berkomunikasi langsung dengan PostgreSQL melalui psycopg dengan query SQL parameterized. REST API tidak diperlukan.
+Sistem dijalankan secara lokal melalui service Python dan skrip command-line dan berkomunikasi langsung dengan PostgreSQL melalui psycopg dengan query SQL parameterized. REST API tidak diperlukan.
 
 ## 3. Database Design
 
@@ -86,7 +86,7 @@ Mengacu pada ERD yang telah dirancang, sistem menggunakan 10 tabel utama.
 
 Menggunakan Feature-Based Modular Architecture dengan alur:
 
-**GUI → Service → Repository → psycopg (SQL eksplisit) → PostgreSQL**
+**Service → Repository → psycopg (SQL eksplisit) → PostgreSQL**
 
 Struktur direktori:
 
@@ -99,7 +99,6 @@ Struktur direktori:
 - `modules/bookings/` — Booking dan Ticket.
 - `modules/payments/` — Payment.
 - `modules/reports/` — Reporting dan analytics.
-- `ui/` — Main window dan navigasi.
 - `shared/` — Reusable components dan validators.
 - `migrations/` — File SQL skema dan trigger yang diberi nomor versi.
 - `sql/` — Trigger, procedure, complex queries.
@@ -113,7 +112,6 @@ Setiap modul fitur minimal memiliki:
 - `models.py` — Dataclass pembawa data; relasi diakses melalui SQL JOIN.
 - `repository.py` — Operasi database dengan query SQL eksplisit.
 - `service.py` — Business rules dan orchestration.
-- `views.py` — Tkinter interface.
 
 Modul reports tidak wajib memiliki dataclass tersendiri karena menggunakan data dari tabel yang sudah ada.
 
@@ -131,14 +129,14 @@ Modul reports tidak wajib memiliki dataclass tersendiri karena menggunakan data 
 5. Customer listing, search, dan detail profile.
 6. Setup project Python dan dependency.
 7. Konfigurasi koneksi database.
-8. Setup psycopg, migrasi SQL, dan application shell.
-9. Membuat navigasi utama GUI.
+8. Setup psycopg, migrasi SQL, dan entry point CLI.
+9. Menyediakan CLI untuk pemeriksaan koneksi database.
 
 **Output:**
 - Modul customer dan profile berjalan.
 - Koneksi PostgreSQL tersedia.
 - Migration database awal.
-- Main GUI dan navigasi.
+- Entry point CLI dan service dasar.
 - Unit test customer/profile.
 
 ### ANGGOTA 2 — Cinema, Movie & Showtime Management
@@ -160,7 +158,7 @@ Modul reports tidak wajib memiliki dataclass tersendiri karena menggunakan data 
 - Modul manajemen bioskop.
 - Modul katalog film.
 - Modul jadwal tayang.
-- Antarmuka daftar kursi.
+- Query dan data layout kursi.
 - Unit test validasi jadwal dan kursi.
 
 ### ANGGOTA 3 — Booking & Ticket Management
@@ -182,7 +180,7 @@ Modul reports tidak wajib memiliki dataclass tersendiri karena menggunakan data 
 
 **Output:**
 - Modul booking dan ticket.
-- Form pemesanan kursi.
+- Service pemesanan kursi.
 - Validasi booking.
 - Database transaction dan rollback.
 - Unit/integration test untuk concurrent booking.
@@ -206,7 +204,7 @@ Modul reports tidak wajib memiliki dataclass tersendiri karena menggunakan data 
 
 **Output:**
 - Modul pembayaran.
-- Dashboard laporan transaksi.
+- Service dan hasil query laporan transaksi.
 - SQL query kompleks.
 - Trigger/stored procedure.
 - Unit test pembayaran dan reporting.
@@ -239,20 +237,21 @@ Seluruh operasi kritis harus menjaga prinsip Atomicity, Consistency, Isolation, 
 
 Untuk kebutuhan transaksi, gunakan PostgreSQL transaction dengan koneksi psycopg yang sama untuk seluruh repository dalam satu operasi. Repository tidak boleh melakukan commit sendiri ketika terlibat transaksi lintas tabel.
 
-## 7. Minimum GUI Features
+## 7. Minimum Functional Features
 
-GUI desktop minimal menyediakan:
+Operasi berikut disediakan melalui service Python dan query SQL:
 
-1. Dashboard utama dan navigasi.
-2. Halaman Customer & Profile.
-3. Halaman Cinema & Studio.
-4. Halaman Movie & Showtime.
-5. Halaman Booking dan pemilihan kursi.
-6. Halaman Checkout/Payment.
-7. Halaman riwayat tiket.
-8. Halaman laporan penjualan.
+1. Pengelolaan Customer dan Profile.
+2. Pengelolaan Cinema, Studio, dan Seat.
+3. Pengelolaan Movie dan Showtime.
+4. Booking dan pemilihan kursi.
+5. Pemrosesan pembayaran simulasi.
+6. Pengambilan riwayat tiket.
+7. Laporan penjualan dan okupansi.
+8. Skrip migrasi, seed, dan CLI pemeriksaan koneksi database.
 
-Prioritas tampilan adalah fungsionalitas, validasi input, dan kemudahan penggunaan. Desain visual kompleks tidak diperlukan.
+Pengembangan berfokus pada aturan bisnis, validasi input, serta hasil query yang dapat
+diperiksa melalui pengujian dan skrip Python.
 
 ## 8. OOP Requirements
 
@@ -260,7 +259,7 @@ Sistem wajib menunjukkan penerapan empat pilar OOP:
 
 - **Encapsulation:** Data dan operasi dikelola melalui class, dengan validasi dan aturan akses.
 - **Abstraction:** Repository interface/abstract base class untuk operasi data yang sesuai.
-- **Inheritance:** Base repository atau base class komponen GUI yang digunakan oleh beberapa modul.
+- **Inheritance:** Base repository dan base service yang digunakan oleh beberapa modul.
 - **Polymorphism:** Implementasi berbeda terhadap kontrak yang sama, misalnya metode pemrosesan pembayaran.
 
 Design pattern utama: Repository Pattern dan Service Layer Pattern. Pattern tambahan hanya digunakan jika benar-benar relevan.
@@ -331,7 +330,7 @@ Seluruh anggota berkontribusi dalam penyusunan dokumen akhir berikut:
 
 Proyek dinyatakan selesai apabila:
 
-- Aplikasi dapat dijalankan di desktop.
+- Service dan skrip command-line dapat dijalankan secara lokal.
 - Database PostgreSQL terhubung dengan baik.
 - Seluruh tabel dan relasi sesuai ERD.
 - CRUD entitas utama tersedia, dengan aturan pembatalan/soft delete untuk data transaksi yang harus mempertahankan riwayat.
@@ -343,4 +342,4 @@ Proyek dinyatakan selesai apabila:
 - Unit test dan integration test kritis berhasil.
 - Dokumentasi akademik dan kontribusi kelompok lengkap.
 
-**Prioritas akhir:** Database correctness, transaction safety, OOP implementation, functional completeness, dan dokumentasi akademik. Tampilan GUI menjadi prioritas sekunder.
+**Prioritas akhir:** Database correctness, transaction safety, OOP implementation, functional completeness, dan dokumentasi akademik.

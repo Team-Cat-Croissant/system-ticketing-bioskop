@@ -1,4 +1,4 @@
-"""Exception domain yang dapat ditampilkan oleh GUI."""
+"""Exception domain untuk service dan pemanggil aplikasi."""
 
 
 class CinemaError(Exception):

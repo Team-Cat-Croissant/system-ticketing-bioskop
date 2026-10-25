@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "cinema-ticketing"
 version = "0.1.0"
-description = "Desktop Cinema Ticketing Management System untuk proyek SBD dan PBO"
+description = "Boilerplate service dan SQL Cinema Ticketing untuk proyek SBD dan PBO"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

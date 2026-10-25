@@ -2,7 +2,7 @@
 
 ## Batas setiap layer
 
-1. View mengumpulkan input dan menampilkan hasil/error; tidak menjalankan SQL.
+1. CLI atau skrip memanggil service dan menampilkan hasil/error; tidak memuat aturan bisnis.
 2. Service memvalidasi aturan bisnis dan membuka `Database.transaction()`.
 3. Repository menerima koneksi dari service dan menjalankan SQL eksplisit, tanpa commit.
 4. Model berupa dataclass; definisi tabel, constraint, index, dan trigger ada di migration SQL.
@@ -63,7 +63,7 @@ migration yang sudah diterapkan, termasuk file trigger.
 
 - Encapsulation: `Database`, repository, dan service membungkus state serta operasi.
 - Abstraction: `Repository` mendefinisikan kontrak abstract base class.
-- Inheritance: repository fitur mewarisi `SQLRepository`; view memakai `ModuleView`.
+- Inheritance: repository fitur mewarisi `SQLRepository`; service fitur mewarisi `ReadService`.
 - Polymorphism: implementasi repository diganti melalui `repository_type` pada service.
   Variasi payment processor masih menjadi tugas modul pembayaran.
 

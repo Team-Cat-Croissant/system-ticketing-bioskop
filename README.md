@@ -1,7 +1,7 @@
 # Cinema Ticketing Management System
 
-Boilerplate aplikasi desktop untuk proyek **Sistem Basis Data & Pemrograman Berorientasi
-Objek**. Python 3.11+, Tkinter + ttk, PostgreSQL, **psycopg 3**, dan Pytest.
+Boilerplate service dan database untuk proyek **Sistem Basis Data & Pemrograman Berorientasi
+Objek**. Python 3.11+, PostgreSQL, **psycopg 3**, dan Pytest.
 
 Semua query ditulis sebagai SQL eksplisit. Tidak ada ORM atau query builder.
 Class di `models.py` adalah dataclass Python untuk membawa hasil query.
@@ -19,15 +19,11 @@ docker compose up -d --wait
 python -m scripts.migrate
 python -m scripts.seed
 cinema-ticketing --check-db
-cinema-ticketing
+cinema-ticketing --help
 ```
 
 Windows: aktifkan venv menggunakan `.venv\Scripts\activate`. Jika memakai `uv`, buat venv
 dengan `uv venv`, lalu instal menggunakan `uv pip install -e '.[dev]'`.
-
-Tkinter merupakan paket sistem, bukan dependency pip. Pada Ubuntu/Debian gunakan
-`sudo apt install python3-tk` untuk versi Python yang dipakai. Gunakan instalasi Python
-dengan dukungan Tk dan sesi desktop aktif untuk membuka GUI.
 
 Compose menyediakan PostgreSQL 16 pada **localhost:5433**, database aplikasi
 `cinema_ticketing`, dan database tes `cinema_ticketing_test`. Kredensial di `.env.example`
@@ -36,25 +32,25 @@ dan `TEST_DATABASE_URL`, tanpa menjalankan Docker. Database tes dibuat oleh skri
 Compose ketika volume pertama kali diinisialisasi; pada volume lama buat database tes
 secara terpisah.
 
-GUI dapat dibuka sebelum database tersedia; tombol pelanggan memerlukan koneksi dan
-migrasi. `--check-db` hanya memeriksa koneksi. Aplikasi tidak membuat tabel saat startup.
+`cinema-ticketing` tanpa argumen menampilkan bantuan dan tidak memerlukan database.
+`--check-db` memeriksa koneksi PostgreSQL, bukan kelengkapan skema. Aplikasi tidak membuat
+tabel saat startup. Fitur domain dipanggil melalui service Python oleh anggota tim.
 
 ## Struktur dan pembagian tugas
 
 ```text
 src/cinema_ticketing/
-├── main.py                 # Entry point GUI dan pemeriksaan koneksi
+├── main.py                 # Entry point CLI dan pemeriksaan koneksi
 ├── core/                   # Settings, exception, enum status
 ├── database/               # Koneksi psycopg, transaksi, runner migration
-├── shared/                 # Repository ABC, pembacaan data, validasi, frame GUI
-├── modules/
-│   ├── customers/          # Anggota 1: Customer, Profile, fondasi
-│   ├── cinemas/            # Anggota 2: Cinema, Studio, Seat
-│   ├── movies/             # Anggota 2: Movie, Showtime
-│   ├── bookings/           # Anggota 3: Booking, Ticket
-│   ├── payments/           # Anggota 4: Payment
-│   └── reports/            # Anggota 4: query laporan, tanpa tabel baru
-└── ui/                     # Window utama dan delapan tab navigasi
+├── shared/                 # Repository ABC, pembacaan data, validasi
+└── modules/
+    ├── customers/          # Anggota 1: Customer, Profile, fondasi
+    ├── cinemas/            # Anggota 2: Cinema, Studio, Seat
+    ├── movies/             # Anggota 2: Movie, Showtime
+    ├── bookings/           # Anggota 3: Booking, Ticket
+    ├── payments/           # Anggota 4: Payment
+    └── reports/            # Anggota 4: query laporan, tanpa tabel baru
 migrations/                 # SQL CREATE TABLE, constraint, index, trigger
 sql/                        # Contoh query JOIN/agregasi untuk dokumentasi SBD
 scripts/                    # Migrasi, seed, inisialisasi database tes
@@ -63,8 +59,8 @@ tests/integration/          # Transaksi, constraint, migrasi PostgreSQL
 docs/                       # Brief dan panduan kontribusi
 ```
 
-Alur: **GUI → Service → Repository → psycopg → PostgreSQL**.
-Setiap modul domain memiliki `models.py`, `repository.py`, `service.py`, dan `views.py`.
+Alur: **Service → Repository → psycopg → PostgreSQL**.
+Setiap modul domain memiliki `models.py`, `repository.py`, dan `service.py`.
 
 ## Di mana query SQL terlihat?
 
@@ -104,13 +100,12 @@ Sudah tersedia:
 - `Database.transaction()`: satu koneksi bersama untuk semua repository dalam satu operasi,
   commit saat sukses, rollback saat exception, lalu koneksi ditutup.
 - Repository abstrak dan helper eksekusi SQL; seluruh query ditulis literal per fitur.
-- Contoh tambah dan daftar pelanggan melalui GUI, normalisasi email/telepon, dan
-  penanganan email duplikat. Contoh GUI menampilkan maksimal 100 pelanggan.
-- Delapan tab navigasi; selain Customer masih berupa placeholder yang ditandai.
+- Contoh tambah dan daftar pelanggan melalui `CustomerService`, normalisasi email/telepon,
+  dan penanganan email duplikat.
 - Seed idempotent, migration SQL berurutan dengan checksum, tes dasar, dan GitHub Actions CI.
 
 Belum diimplementasikan: CRUD lengkap seluruh modul, edit/nonaktifkan pelanggan dan
-CRUD profil, bentrok rentang jadwal, form pemilihan kursi, lifecycle booking dan expiry,
+CRUD profil, bentrok rentang jadwal, pemilihan kursi, lifecycle booking dan expiry,
 checkout, simulasi pembayaran, riwayat tiket, laporan, serta seluruh skenario bisnis brief.
 Service selain customer baru menyediakan list/get. `is_active` menjadi fondasi soft delete;
 filter dan aturan penonaktifan perlu diselesaikan per modul.
@@ -118,8 +113,23 @@ filter dan aturan penonaktifan perlu diselesaikan per modul.
 Expiry harus mengubah status booking **dan tiket** secara atomik agar kursi dapat dipesan
 ulang. Pembayaran juga harus memperbarui payment, booking, dan seluruh tiket dalam satu
 transaksi. Query UPDATE nantinya harus menyertakan `updated_at = NOW()`.
-GUI contoh menggunakan operasi database sinkron; gunakan worker dengan koneksi tersendiri
-serta `after()` untuk pembaruan UI jika operasi menjadi lambat.
+
+## Menggunakan service
+
+```python
+from cinema_ticketing.core.config import Settings
+from cinema_ticketing.database.connection import Database
+from cinema_ticketing.modules.customers.service import CustomerService
+
+service = CustomerService(Database(Settings.from_env()))
+customer = service.create("Pelanggan Contoh", "contoh@example.com")
+print(customer)
+print(service.list(limit=20))
+```
+
+Jalankan dari root repository setelah menyiapkan `.env` dan menerapkan migrasi. Email
+pelanggan harus unik; gunakan email lain ketika mencoba membuat pelanggan berikutnya.
+Service fitur lainnya masih menjadi fondasi untuk dilengkapi tim.
 
 ## Pengujian
 
