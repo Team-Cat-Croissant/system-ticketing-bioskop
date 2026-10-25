@@ -1,4 +1,4 @@
-from cinema_ticketing.database.session import Database
+from cinema_ticketing.database.connection import Database
 
 
 class ReportService:

@@ -1,1 +1,1 @@
-"""Reporting tanpa tabel ORM tersendiri — Anggota 4."""
+"""Reporting tanpa tabel tersendiri — Anggota 4."""

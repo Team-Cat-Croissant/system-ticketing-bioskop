@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from sqlalchemy.exc import SQLAlchemyError
+from psycopg import Error as DatabaseError
 
 from cinema_ticketing.core.exceptions import CinemaError
 from cinema_ticketing.modules.customers.service import CustomerService
@@ -49,7 +49,7 @@ class CustomerView(ttk.Frame):
     def _refresh(self) -> None:
         try:
             customers = self._service.list()
-        except SQLAlchemyError:
+        except DatabaseError:
             messagebox.showerror(
                 "Database", "Tidak dapat membaca pelanggan. Periksa koneksi dan migrasi database."
             )
@@ -68,7 +68,7 @@ class CustomerView(ttk.Frame):
         except CinemaError as exc:
             messagebox.showerror("Validasi", str(exc))
             return
-        except SQLAlchemyError:
+        except DatabaseError:
             messagebox.showerror(
                 "Database", "Gagal menyimpan. Periksa koneksi dan migrasi database."
             )

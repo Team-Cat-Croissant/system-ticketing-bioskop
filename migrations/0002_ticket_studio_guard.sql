@@ -1,18 +1,3 @@
-"""Validate ticket studio and protect referenced studio assignments.
-
-Revision ID: 0002
-Revises: 0001
-"""
-
-from alembic import op
-
-revision = "0002"
-down_revision = "0001"
-branch_labels = None
-depends_on = None
-
-# SQL dibekukan di migration ini agar versi lama tetap reproducible.
-TRIGGER_SQL = """
 -- Studio kursi harus sama dengan studio jadwal, termasuk untuk tiket historis.
 CREATE FUNCTION validate_ticket_studio() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -60,16 +45,3 @@ FOR EACH ROW EXECUTE FUNCTION prevent_referenced_studio_change();
 CREATE TRIGGER trg_showtime_studio_immutable
 BEFORE UPDATE OF studio_id ON showtimes
 FOR EACH ROW EXECUTE FUNCTION prevent_referenced_studio_change();
-"""
-
-
-def upgrade() -> None:
-    op.execute(TRIGGER_SQL)
-
-
-def downgrade() -> None:
-    op.execute("DROP TRIGGER trg_showtime_studio_immutable ON showtimes")
-    op.execute("DROP TRIGGER trg_seat_studio_immutable ON seats")
-    op.execute("DROP TRIGGER trg_ticket_studio ON tickets")
-    op.execute("DROP FUNCTION prevent_referenced_studio_change()")
-    op.execute("DROP FUNCTION validate_ticket_studio()")

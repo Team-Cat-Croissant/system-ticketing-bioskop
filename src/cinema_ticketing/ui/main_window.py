@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from cinema_ticketing.database.session import Database
+from cinema_ticketing.database.connection import Database
 from cinema_ticketing.modules.bookings.views import BookingView
 from cinema_ticketing.modules.cinemas.views import CinemaView
 from cinema_ticketing.modules.customers.service import CustomerService
@@ -51,5 +51,4 @@ class MainWindow(tk.Tk):
             notebook.add(page, text=label)
 
     def _close(self) -> None:
-        self._database.close()
         self.destroy()

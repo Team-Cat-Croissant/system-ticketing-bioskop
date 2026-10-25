@@ -1,7 +1,10 @@
 # Cinema Ticketing Management System
 
 Boilerplate aplikasi desktop untuk proyek **Sistem Basis Data & Pemrograman Berorientasi
-Objek**. Python 3.11+, Tkinter + ttk, PostgreSQL, SQLAlchemy 2.0, Alembic, dan Pytest.
+Objek**. Python 3.11+, Tkinter + ttk, PostgreSQL, **psycopg 3**, dan Pytest.
+
+Semua query ditulis sebagai SQL eksplisit. Tidak ada ORM atau query builder.
+Class di `models.py` adalah dataclass Python untuk membawa hasil query.
 
 ## Menjalankan proyek
 
@@ -13,7 +16,7 @@ source .venv/bin/activate
 python -m pip install -e '.[dev]'
 cp .env.example .env
 docker compose up -d --wait
-alembic upgrade head
+python -m scripts.migrate
 python -m scripts.seed
 cinema-ticketing --check-db
 cinema-ticketing
@@ -28,14 +31,13 @@ dengan dukungan Tk dan sesi desktop aktif untuk membuka GUI.
 
 Compose menyediakan PostgreSQL 16 pada **localhost:5433**, database aplikasi
 `cinema_ticketing`, dan database tes `cinema_ticketing_test`. Kredensial di `.env.example`
-khusus pengembangan lokal. Jika PostgreSQL sudah tersedia, cukup sesuaikan `DATABASE_URL`
+khusus pengembangan lokal. Jika PostgreSQL sudah tersedia, sesuaikan `DATABASE_URL`
 dan `TEST_DATABASE_URL`, tanpa menjalankan Docker. Database tes dibuat oleh skrip init
 Compose ketika volume pertama kali diinisialisasi; pada volume lama buat database tes
 secara terpisah.
 
 GUI dapat dibuka sebelum database tersedia; tombol pelanggan memerlukan koneksi dan
-migrasi. `--check-db` hanya memeriksa koneksi, bukan kelengkapan skema. Aplikasi tidak
-membuat tabel otomatis saat startup.
+migrasi. `--check-db` hanya memeriksa koneksi. Aplikasi tidak membuat tabel saat startup.
 
 ## Struktur dan pembagian tugas
 
@@ -43,8 +45,8 @@ membuat tabel otomatis saat startup.
 src/cinema_ticketing/
 ├── main.py                 # Entry point GUI dan pemeriksaan koneksi
 ├── core/                   # Settings, exception, enum status
-├── database/               # Base, registry model, engine, session
-├── shared/                 # Repository ABC, service dasar, validasi, frame GUI
+├── database/               # Koneksi psycopg, transaksi, runner migration
+├── shared/                 # Repository ABC, pembacaan data, validasi, frame GUI
 ├── modules/
 │   ├── customers/          # Anggota 1: Customer, Profile, fondasi
 │   ├── cinemas/            # Anggota 2: Cinema, Studio, Seat
@@ -53,46 +55,71 @@ src/cinema_ticketing/
 │   ├── payments/           # Anggota 4: Payment
 │   └── reports/            # Anggota 4: query laporan, tanpa tabel baru
 └── ui/                     # Window utama dan delapan tab navigasi
-migrations/                 # Versi skema Alembic
-sql/                        # Referensi query SQL dan trigger
-scripts/                    # Seed dan inisialisasi database tes
+migrations/                 # SQL CREATE TABLE, constraint, index, trigger
+sql/                        # Contoh query JOIN/agregasi untuk dokumentasi SBD
+scripts/                    # Migrasi, seed, inisialisasi database tes
 tests/unit/                 # Validasi dan konfigurasi
-tests/integration/          # Transaksi dan constraint PostgreSQL
+tests/integration/          # Transaksi, constraint, migrasi PostgreSQL
 docs/                       # Brief dan panduan kontribusi
 ```
 
-Alur: **GUI → Service → Repository → SQLAlchemy → PostgreSQL**.
+Alur: **GUI → Service → Repository → psycopg → PostgreSQL**.
 Setiap modul domain memiliki `models.py`, `repository.py`, `service.py`, dan `views.py`.
+
+## Di mana query SQL terlihat?
+
+- `modules/*/repository.py`: SQL `SELECT`, pagination, dan contoh `INSERT ... RETURNING`.
+- `migrations/0001_initial_schema.sql`: definisi sepuluh tabel, PK, FK, UNIQUE, CHECK, index.
+- `migrations/0002_ticket_studio_guard.sql`: function PL/pgSQL dan trigger validasi studio.
+- `scripts/seed.py`: SQL pengisian data demo, termasuk `ON CONFLICT`.
+- `sql/reports.sql`: contoh query JOIN dan agregasi.
+- `tests/integration/`: contoh SQL untuk pengujian database.
+
+Contoh query parameterized di repository:
+
+```python
+connection.execute(
+    """
+    INSERT INTO customers (name, email, phone)
+    VALUES (%s, %s, %s)
+    RETURNING id, name, email, phone, is_active, created_at, updated_at
+    """,
+    (name, email, phone),
+)
+```
+
+Placeholder `%s` dan parameter dikirim terpisah. Jangan interpolasikan nilai input dengan
+f-string atau operator `%`. Relasi ditelusuri menggunakan JOIN eksplisit; dataclass tidak
+memiliki lazy loading, session tracking, atau operasi database otomatis.
+Lihat [parameter query psycopg](https://www.psycopg.org/psycopg3/docs/basic/params.html).
 
 ## Cakupan boilerplate
 
 Sudah tersedia:
 
-- Sepuluh model ORM dan relasinya, timestamp, `NUMERIC(14,2)` untuk uang, enum status,
-  foreign key, unique dan check constraint.
-- Migrasi awal serta partial unique index yang mencegah dua tiket aktif pada kursi dan
-  jadwal yang sama. Status `reserved` dan `paid` dianggap aktif.
-- Trigger yang memvalidasi studio kursi terhadap jadwal, serta menolak pemindahan
-  kursi/jadwal ke studio lain setelah direferensikan tiket.
-- Batas transaksi commit/rollback di `Database.transaction()`. Repository tidak commit.
-- Repository abstrak dan implementasi SQLAlchemy, service dasar list/get, validasi input.
-- Contoh tambah dan daftar pelanggan melalui GUI, termasuk normalisasi email/telepon
-  dan penanganan email duplikat. Maksimal 100 pelanggan ditampilkan pada contoh GUI.
-- Delapan tab navigasi. Tab selain Customer masih berupa placeholder yang ditandai.
-- Seed data lokal yang dapat dijalankan ulang, tes dasar, dan workflow CI.
+- Sepuluh dataclass dan skema SQL dengan timestamp, `NUMERIC(14,2)` untuk uang,
+  foreign key, unique, check constraint, serta status yang dibatasi CHECK.
+- Partial unique index untuk satu tiket aktif per kursi/jadwal (`reserved` atau `paid`).
+- Trigger validasi studio kursi/jadwal dan perlindungan studio yang direferensikan tiket.
+- `Database.transaction()`: satu koneksi bersama untuk semua repository dalam satu operasi,
+  commit saat sukses, rollback saat exception, lalu koneksi ditutup.
+- Repository abstrak dan helper eksekusi SQL; seluruh query ditulis literal per fitur.
+- Contoh tambah dan daftar pelanggan melalui GUI, normalisasi email/telepon, dan
+  penanganan email duplikat. Contoh GUI menampilkan maksimal 100 pelanggan.
+- Delapan tab navigasi; selain Customer masih berupa placeholder yang ditandai.
+- Seed idempotent, migration SQL berurutan dengan checksum, tes dasar, dan GitHub Actions CI.
 
 Belum diimplementasikan: CRUD lengkap seluruh modul, edit/nonaktifkan pelanggan dan
 CRUD profil, bentrok rentang jadwal, form pemilihan kursi, lifecycle booking dan expiry,
-checkout, simulasi pembayaran, riwayat tiket, laporan, serta pengujian seluruh skenario
-bisnis brief. Service modul selain customer baru menyediakan operasi baca. Tambahkan
-aturan bisnis di service, bukan di view atau repository. `is_active` disediakan sebagai
-fondasi soft delete; filtering dan aturan penonaktifan perlu diselesaikan per modul.
+checkout, simulasi pembayaran, riwayat tiket, laporan, serta seluruh skenario bisnis brief.
+Service selain customer baru menyediakan list/get. `is_active` menjadi fondasi soft delete;
+filter dan aturan penonaktifan perlu diselesaikan per modul.
 
-Expiry tidak terjadi otomatis ketika waktu lewat: service booking nantinya harus mengubah
-status booking **dan tiket** secara atomik agar kursi dapat dipesan ulang. Service pembayaran
-juga harus memperbarui payment, booking, dan semua tiket dalam transaksi yang sama.
-Contoh GUI memakai panggilan database sinkron; pengembangan berikutnya dapat memindahkan
-operasi lambat ke worker dengan session tersendiri dan pembaruan UI melalui `after()`.
+Expiry harus mengubah status booking **dan tiket** secara atomik agar kursi dapat dipesan
+ulang. Pembayaran juga harus memperbarui payment, booking, dan seluruh tiket dalam satu
+transaksi. Query UPDATE nantinya harus menyertakan `updated_at = NOW()`.
+GUI contoh menggunakan operasi database sinkron; gunakan worker dengan koneksi tersendiri
+serta `after()` untuk pembaruan UI jika operasi menjadi lambat.
 
 ## Pengujian
 
@@ -100,32 +127,46 @@ operasi lambat ke worker dengan session tersendiri dan pembaruan UI melalui `aft
 ruff check .
 ruff format --check .
 pytest tests/unit
-# Gunakan database terpisah dengan nama berakhiran _test:
-DATABASE_URL=postgresql+psycopg://cinema:cinema@localhost:5433/cinema_ticketing_test alembic upgrade head
+DATABASE_URL=postgresql://cinema:cinema@localhost:5433/cinema_ticketing_test python -m scripts.migrate
 pytest
 ```
 
 Integration test dilewati jika `TEST_DATABASE_URL` tidak tersedia. Jika diatur, database
-harus sudah dimigrasikan; kegagalan koneksi atau skema akan membuat tes gagal. Fixture
-membungkus setiap tes dalam transaksi luar dengan savepoint, lalu rollback. Jangan
-menggunakan database aplikasi untuk integration test.
+harus sudah dimigrasikan; kegagalan koneksi atau skema membuat tes gagal. Gunakan database
+terpisah dengan nama berakhiran `_test`. Fixture membungkus tes dengan transaksi luar dan
+savepoint, lalu rollback.
 
-## Migrasi dan kontribusi
+## Migrasi SQL
 
 ```bash
-alembic revision --autogenerate -m "describe schema change"
-# Review upgrade/downgrade sebelum dijalankan.
-alembic upgrade head
-alembic check
+# Tambahkan file berikutnya, misalnya migrations/0003_add_movie_genre.sql.
+python -m scripts.migrate
+# Menjalankan ulang tidak mengulang migration yang sudah tercatat.
+python -m scripts.migrate
 ```
 
-Migrasi harus menyimpan definisi skema versi tersebut; jangan mengimpor metadata model
-terkini untuk `create_all()` dari dalam migration. Trigger tidak terdeteksi autogenerate,
-sehingga perubahannya harus ditulis manual melalui migration baru.
+Gunakan pola `NNNN_deskripsi.sql`, satu nomor unik per file. Runner mencatat filename dan
+checksum dalam `schema_migrations`, mengunci proses migrasi dengan advisory lock, dan
+menerapkan migration baru dalam satu transaksi. Kegagalan membatalkan seluruh batch.
+File berisi DDL/DML biasa; jangan menambahkan BEGIN/COMMIT atau statement yang wajib
+berjalan di luar transaksi, misalnya CREATE INDEX CONCURRENTLY.
+
+Jangan mengubah file yang sudah diterapkan. Perubahan skema selanjutnya harus berupa
+file SQL baru. Runner ini mendukung migrasi maju; pembalikan perubahan dibuat melalui
+migration SQL baru yang ditinjau tim.
+
+Jika sebelumnya sudah memakai versi boilerplate Alembic, jalankan:
+
+```bash
+python -m pip install -e '.[dev]'
+python -m scripts.migrate --adopt-alembic
+```
+
+Opsi tersebut mengenali revisi lama `0001`/`0002`, mencatat SQL padanannya, dan hanya
+menjalankan migration yang belum ada. Tabel dan data lama dipertahankan. URI lama
+`postgresql+psycopg://` masih diterima untuk kompatibilitas; contoh baru memakai
+`postgresql://`. SQLAlchemy dan Alembic tidak lagi menjadi dependency atau dipakai aplikasi.
 
 Gunakan feature branch sesuai brief dan PR ke `develop`; `main` menyimpan versi stabil.
 Lihat [panduan pengembangan](docs/DEVELOPMENT.md) dan
 [brief proyek](docs/Cinema%20Ticketing%20Management%20System.md).
-
-Referensi: [transaksi SQLAlchemy](https://docs.sqlalchemy.org/en/20/orm/session_basics.html)
-dan [migrasi Alembic](https://alembic.sqlalchemy.org/en/latest/tutorial.html).

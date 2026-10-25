@@ -1,8 +1,8 @@
-from sqlalchemy.orm import Session
+from psycopg import Connection
 
 
 class ReportRepository:
-    """Tempat query agregasi pendapatan, popularitas film, dan okupansi."""
+    """Tambahkan SQL JOIN dan agregasi eksplisit untuk laporan di sini."""
 
-    def __init__(self, session: Session) -> None:
-        self._session = session
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection

@@ -1,44 +1,58 @@
-"""Seed minimal dan idempotent; jalankan setelah alembic upgrade head."""
-
-from sqlalchemy import select
+"""Seed SQL minimal dan idempotent; jalankan setelah python -m scripts.migrate."""
 
 from cinema_ticketing.core.config import Settings
-from cinema_ticketing.database.models import Cinema, Customer, Movie, Seat, Studio
-from cinema_ticketing.database.session import Database
+from cinema_ticketing.database.connection import Database
+
+
+def seed(database: Database) -> None:
+    with database.transaction() as connection:
+        # Serialisasi seed agar SELECT + INSERT data demo tanpa unique name tetap aman.
+        connection.execute("SELECT pg_advisory_xact_lock(72418392)")
+        connection.execute("""
+            INSERT INTO customers (name, email)
+            VALUES ('Pelanggan Demo', 'demo@example.com')
+            ON CONFLICT (email) DO NOTHING
+        """)
+        row = connection.execute(
+            "SELECT id FROM cinemas WHERE name = %s ORDER BY id LIMIT 1", ("Cinema Demo",)
+        ).fetchone()
+        if row is None:
+            row = connection.execute(
+                "INSERT INTO cinemas (name, address) VALUES (%s, %s) RETURNING id",
+                ("Cinema Demo", "Jl. Kampus No. 1"),
+            ).fetchone()
+        cinema_id = row[0]
+        studio_id = connection.execute(
+            """
+            INSERT INTO studios (cinema_id, name)
+            VALUES (%s, %s)
+            ON CONFLICT (cinema_id, name) DO UPDATE SET name = EXCLUDED.name
+            RETURNING id
+            """,
+            (cinema_id, "Studio 1"),
+        ).fetchone()[0]
+        with connection.cursor() as cursor:
+            cursor.executemany(
+                """
+                INSERT INTO seats (studio_id, seat_row, seat_number)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (studio_id, seat_row, seat_number) DO NOTHING
+                """,
+                [(studio_id, row, number) for row in "ABC" for number in range(1, 6)],
+            )
+        connection.execute(
+            """
+            INSERT INTO movies (title, duration_minutes)
+            SELECT %s, %s
+            WHERE NOT EXISTS (SELECT 1 FROM movies WHERE title = %s)
+            """,
+            ("Film Demo", 120, "Film Demo"),
+        )
 
 
 def main() -> None:
-    database = Database(Settings.from_env())
-    try:
-        with database.transaction() as session:
-            if session.scalar(select(Customer).where(Customer.email == "demo@example.com")) is None:
-                session.add(Customer(name="Pelanggan Demo", email="demo@example.com"))
-            cinema = session.scalar(select(Cinema).where(Cinema.name == "Cinema Demo"))
-            if cinema is None:
-                cinema = Cinema(name="Cinema Demo", address="Jl. Kampus No. 1")
-                session.add(cinema)
-                session.flush()
-            studio = session.scalar(
-                select(Studio).where(Studio.cinema_id == cinema.id, Studio.name == "Studio 1")
-            )
-            if studio is None:
-                studio = Studio(cinema_id=cinema.id, name="Studio 1")
-                session.add(studio)
-                session.flush()
-            existing = set(
-                session.execute(
-                    select(Seat.seat_row, Seat.seat_number).where(Seat.studio_id == studio.id)
-                ).all()
-            )
-            for row in "ABC":
-                for number in range(1, 6):
-                    if (row, number) not in existing:
-                        session.add(Seat(studio_id=studio.id, seat_row=row, seat_number=number))
-            if session.scalar(select(Movie).where(Movie.title == "Film Demo")) is None:
-                session.add(Movie(title="Film Demo", duration_minutes=120))
-        print("Seed selesai: pelanggan demo, satu cinema/studio, 15 kursi, dan satu film.")
-    finally:
-        database.close()
+    seed(Database(Settings.from_env()))
+    print("Seed selesai: pelanggan demo, satu cinema/studio, 15 kursi, dan satu film.")
 
 
 if __name__ == "__main__":

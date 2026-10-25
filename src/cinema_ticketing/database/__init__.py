@@ -1,1 +1,1 @@
-"""Infrastruktur SQLAlchemy dan batas transaksi."""
+"""Koneksi psycopg, transaksi, dan migrasi SQL PostgreSQL."""

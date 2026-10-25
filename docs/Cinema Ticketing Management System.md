@@ -31,14 +31,14 @@ Fokus utama proyek bukan pada kompleksitas tampilan, melainkan pada:
 | Programming Language | Python 3.11+ |
 | Desktop Interface | Tkinter + ttk |
 | Relational Database | PostgreSQL |
-| ORM | SQLAlchemy 2.0 |
-| Database Migration | Alembic |
+| Database Driver | psycopg 3 dengan query SQL eksplisit |
+| Database Migration | File SQL berurutan + runner Python |
 | Unit Testing | Pytest |
 | Dependency Management | pyproject.toml |
 | Version Control | Git & GitHub |
 | Architecture | Modular Service–Repository Pattern |
 
-Aplikasi dijalankan secara lokal sebagai desktop application dan berkomunikasi langsung dengan PostgreSQL melalui SQLAlchemy. REST API tidak diperlukan.
+Aplikasi dijalankan secara lokal sebagai desktop application dan berkomunikasi langsung dengan PostgreSQL melalui psycopg dengan query SQL parameterized. REST API tidak diperlukan.
 
 ## 3. Database Design
 
@@ -86,13 +86,13 @@ Mengacu pada ERD yang telah dirancang, sistem menggunakan 10 tabel utama.
 
 Menggunakan Feature-Based Modular Architecture dengan alur:
 
-**GUI → Service → Repository → SQLAlchemy ORM → PostgreSQL**
+**GUI → Service → Repository → psycopg (SQL eksplisit) → PostgreSQL**
 
 Struktur direktori:
 
 - `src/cinema_ticketing/main.py` — Application entry point.
 - `core/` — Konfigurasi, exception, enum.
-- `database/` — Connection, session, Base ORM.
+- `database/` — Koneksi psycopg, transaksi, dan dataclass dasar.
 - `modules/customers/` — Customer dan Profile.
 - `modules/cinemas/` — Cinema, Studio, dan Seat.
 - `modules/movies/` — Movie dan Showtime.
@@ -101,7 +101,7 @@ Struktur direktori:
 - `modules/reports/` — Reporting dan analytics.
 - `ui/` — Main window dan navigasi.
 - `shared/` — Reusable components dan validators.
-- `migrations/` — Alembic migration files.
+- `migrations/` — File SQL skema dan trigger yang diberi nomor versi.
 - `sql/` — Trigger, procedure, complex queries.
 - `tests/unit/` — Unit test.
 - `tests/integration/` — Integration dan ACID test.
@@ -110,12 +110,12 @@ Struktur direktori:
 
 Setiap modul fitur minimal memiliki:
 
-- `models.py` — ORM entity dan relationship.
-- `repository.py` — Database operations.
+- `models.py` — Dataclass pembawa data; relasi diakses melalui SQL JOIN.
+- `repository.py` — Operasi database dengan query SQL eksplisit.
 - `service.py` — Business rules dan orchestration.
 - `views.py` — Tkinter interface.
 
-Modul reports tidak wajib memiliki ORM model tersendiri karena menggunakan data dari tabel yang sudah ada.
+Modul reports tidak wajib memiliki dataclass tersendiri karena menggunakan data dari tabel yang sudah ada.
 
 ## 5. Pembagian Tugas Anggota
 
@@ -131,7 +131,7 @@ Modul reports tidak wajib memiliki ORM model tersendiri karena menggunakan data 
 5. Customer listing, search, dan detail profile.
 6. Setup project Python dan dependency.
 7. Konfigurasi koneksi database.
-8. Setup SQLAlchemy, Alembic, dan application shell.
+8. Setup psycopg, migrasi SQL, dan application shell.
 9. Membuat navigasi utama GUI.
 
 **Output:**
@@ -237,7 +237,7 @@ Alur transaksi utama sistem adalah sebagai berikut:
 
 Seluruh operasi kritis harus menjaga prinsip Atomicity, Consistency, Isolation, dan Durability.
 
-Untuk kebutuhan transaksi, gunakan PostgreSQL transaction dengan SQLAlchemy session. Repository tidak boleh melakukan commit sendiri ketika terlibat transaksi lintas tabel.
+Untuk kebutuhan transaksi, gunakan PostgreSQL transaction dengan koneksi psycopg yang sama untuk seluruh repository dalam satu operasi. Repository tidak boleh melakukan commit sendiri ketika terlibat transaksi lintas tabel.
 
 ## 7. Minimum GUI Features
 
@@ -309,7 +309,7 @@ Feature branch:
 
 Seluruh perubahan fitur dilakukan melalui Pull Request ke `develop`, ditinjau, dan diuji sebelum digabung.
 
-Perubahan database wajib menggunakan Alembic migration. Anggota tidak boleh mengubah skema utama secara sepihak tanpa koordinasi.
+Perubahan database wajib menggunakan file migrasi SQL berurutan yang dijalankan melalui runner Python. File migrasi yang sudah diterapkan tidak boleh diubah. Anggota tidak boleh mengubah skema utama secara sepihak tanpa koordinasi.
 
 ## 12. Academic Deliverables
 
