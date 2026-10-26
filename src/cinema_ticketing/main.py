@@ -1,37 +1,43 @@
-import argparse
+"""Entry point CLI: konfigurasi, eksekusi perintah, dan pelaporan error."""
+
 import sys
+from collections.abc import Sequence
 
 from psycopg import Error as DatabaseError
 
+from cinema_ticketing.cli.output import print_json
+from cinema_ticketing.cli.parser import build_parser
 from cinema_ticketing.core.config import Settings
-from cinema_ticketing.core.exceptions import ConfigurationError
+from cinema_ticketing.core.exceptions import CinemaError
 from cinema_ticketing.database.connection import Database
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Cinema Ticketing Management System — boilerplate service dan SQL.",
-        epilog="Migrasi: python -m scripts.migrate | Seed: python -m scripts.seed",
-    )
-    parser.add_argument("--check-db", action="store_true", help="Periksa koneksi PostgreSQL")
-    args = parser.parse_args()
-    if not args.check_db:
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.check_db and args.command is not None:
+        parser.error("--check-db tidak dapat digabung dengan operasi customer/profile.")
+    if not args.check_db and args.command is None:
         parser.print_help()
         return 0
 
     try:
-        settings = Settings.from_env()
-    except ConfigurationError as exc:
+        database = Database(Settings.from_env())
+        if args.check_db:
+            database.check_connection()
+            print("Koneksi PostgreSQL berhasil.")
+        else:
+            print_json(args.handler(args, database))
+    except CinemaError as exc:
         print(str(exc), file=sys.stderr)
         return 1
-
-    database = Database(settings)
-    try:
-        database.check_connection()
     except DatabaseError:
-        print("Koneksi PostgreSQL gagal. Periksa DATABASE_URL dan server.", file=sys.stderr)
+        print(
+            "Operasi PostgreSQL gagal. Periksa DATABASE_URL, server, dan migration skema.",
+            file=sys.stderr,
+        )
         return 1
-    print("Koneksi PostgreSQL berhasil.")
     return 0
 
 

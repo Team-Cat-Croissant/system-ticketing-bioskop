@@ -18,10 +18,12 @@ versi sebelumnya dipertahankan di database untuk menjaga data yang sudah ada.
 | [Panduan pengembangan](docs/DEVELOPMENT.md) | Konvensi teknis dan batas transaksi |
 | [Migration lokal](docs/MIGRATIONS.md) | Koneksi PostgreSQL, schema, dan perintah migration |
 | [Log kontribusi](docs/CONTRIBUTION_LOG.md) | Tempat anggota mencatat bukti pekerjaannya sendiri |
+| [Customer & Profile](docs/CUSTOMERS.md) | API, demo, validasi, hasil tes, dan batas integrasi domain Yusep |
 
-**Status:** repository adalah fondasi awal. Revisi desain/pembagian tugas tidak menambah
-implementasi fitur anggota, termasuk Yusep. Kode dan tes yang sudah tersedia sebelum revisi
-menjadi baseline untuk ditinjau dan dilanjutkan pemilik domain; bukan klaim seluruh fitur selesai.
+**Status:** fondasi awal telah dilanjutkan dengan implementasi lokal customer/profile milik
+Yusep: CRUD, pencarian/detail, aktif/nonaktif, transaksi gabungan, tes, dan demo.
+Perubahan berada pada branch `feature/customer-management`, menunggu PR dan review tim.
+Modul domain lainnya tetap pada baseline; lihat [panduan customer](docs/CUSTOMERS.md).
 
 | Anggota | Domain utama | Branch fitur |
 |---|---|---|
@@ -61,13 +63,31 @@ Lihat [panduan migrasi dan pemeriksaan ERD](docs/MIGRATIONS.md) untuk langkah le
 
 `cinema-ticketing` tanpa argumen menampilkan bantuan dan tidak memerlukan database.
 `--check-db` memeriksa koneksi PostgreSQL, bukan kelengkapan skema. Aplikasi tidak membuat
-tabel saat startup. Fitur domain dipanggil melalui service Python oleh anggota tim.
+tabel saat startup. Semua operasi customer/profile dapat dipanggil melalui argumen CLI.
+`main.py` mengatur eksekusi; definisi argumen dan handler ada di `cli/`. Domain lain tetap
+menggunakan service Python sesuai tahap implementasinya.
+
+```bash
+python -m cinema_ticketing --help
+python -m cinema_ticketing customer --help
+python -m cinema_ticketing profile --help
+python -m cinema_ticketing customer create-with-profile --username yusep --email yusep@example.com --full-name "Yusep"
+python -m cinema_ticketing customer search --query yus --active true --limit 20
+python -m cinema_ticketing customer detail --customer-id 1
+python -m cinema_ticketing profile update --customer-id 1 --full-name "Yusep" --about "Mahasiswa PBO"
+```
+
+Ganti ID dengan `customer_id` dari hasil create. Perintah juga bisa dijalankan melalui
+`cinema-ticketing ...` atau `python src/cinema_ticketing/main.py ...` dengan venv aktif.
+Hasil operasi berbentuk JSON; daftar lengkap action dan aturan update ada di
+[panduan customer/profile](docs/CUSTOMERS.md#argumen-cli-di-mainpy).
 
 ## Struktur dan pembagian tugas
 
 ```text
 src/cinema_ticketing/
-├── main.py                 # Entry point CLI dan pemeriksaan koneksi
+├── main.py                 # Entry point, konfigurasi, dan penanganan error CLI
+├── cli/                    # Parser argumen, handler action, dan output JSON
 ├── core/                   # Yusep: settings, exception, enum
 ├── database/               # Yusep: koneksi, transaksi, migration
 ├── shared/                 # Yusep: kontrak dan helper bersama
@@ -135,11 +155,15 @@ Fondasi yang telah tersedia sebelum revisi desain:
   dan penanganan email/username duplikat.
 - Seed idempotent, migration SQL berurutan dengan checksum, tes dasar, dan GitHub Actions CI.
 
-Belum diimplementasikan: CRUD lengkap seluruh modul, edit/nonaktifkan pelanggan dan
-CRUD profil, pengelolaan jadwal pada service, pemilihan kursi, lifecycle booking dan expiry,
-checkout, simulasi pembayaran, riwayat tiket, laporan, serta seluruh skenario bisnis brief.
-Service selain customer baru menyediakan list/get. `is_active` menjadi fondasi soft delete;
-filter dan aturan penonaktifan perlu diselesaikan per modul.
+Customer/profile kini menyediakan CRUD, pencarian/detail, aktif/nonaktif, serta transaksi
+gabungan. Penonaktifan mempertahankan profil dan histori; penghapusan customer yang memiliki
+booking ditolak. API, tes, dan demo ada di [Customer & Profile](docs/CUSTOMERS.md).
+
+Belum diimplementasikan pada domain lain: CRUD lengkap cinema/movie/showtime, pengelolaan
+jadwal pada service, pemilihan kursi, lifecycle booking dan expiry, checkout, simulasi
+pembayaran, riwayat tiket, laporan, serta seluruh skenario bisnis brief. Service baca domain
+lain dan kerangka reports tetap perlu dilengkapi pemiliknya. Pemeriksaan customer aktif
+saat booking perlu diintegrasikan dengan Adam.
 
 Expiry harus mengubah status booking **dan tiket** secara atomik agar kursi dapat dipesan
 ulang. Pembayaran juga harus memperbarui payment, booking, dan seluruh tiket dalam satu

@@ -13,6 +13,7 @@ class Customer(Record):
     email: str
     phone: str | None
     created_at: datetime
+    is_active: bool = True
 
     @property
     def id(self) -> int:
@@ -31,3 +32,18 @@ class Profile(Record):
     @property
     def id(self) -> int:
         return self.profile_id
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProfileData:
+    """Input profil; None atau teks kosong mengosongkan field opsional."""
+
+    full_name: str | None = None
+    description: str | None = None
+    about: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class CustomerDetail:
+    customer: Customer
+    profile: Profile | None
