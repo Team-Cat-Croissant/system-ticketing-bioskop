@@ -6,6 +6,7 @@ yang ditandai selesai hanya karena fondasi repository atau dokumen desain tersed
 
 | Tanggal | Anggota | Domain/perubahan | Commit/PR | Pengujian/bukti | Reviewer/hasil |
 |---|---|---|---|---|---|
+| 2026-10-26 | Falih | Sub-Project 1 cinema/studio/seat: model selaras skema + `StudioLayout`, repository CRUD/soft-delete/batch (`%s` parameterized), service validasi + transaksi atomik cascade soft-delete cinema→studio→kursi, `generate_layout`/`get_layout` denah kursi, translasi `UniqueViolation` → `ConflictError`; `tests/__init__.py` agar unit & integration boleh ber-nama file sama | `feature/cinema-showtime` 7636312, cb20224, 5f9b661, bc36581, bec70c6 | `ruff check .` dan `ruff format --check .` bersih; `pytest tests/unit tests/integration` 94 lulus di PostgreSQL 18 `cinema_ticketing_test` (termasuk cascade soft-delete, constraint unik studio/kursi, trigger `trg_seat_studio_immutable`) | Menunggu review tim |
 
 Gunakan nama Yusep, Falih, Adam, atau Dimas sesuai pelaksana. Catat review dan penyelesaian
 konflik secara terpisah jika merupakan kontribusi tersendiri. Hindari mengatribusikan kode
