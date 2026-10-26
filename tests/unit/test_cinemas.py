@@ -2,7 +2,16 @@
 
 from datetime import UTC, datetime
 
+import pytest
+
+from cinema_ticketing.core.exceptions import ValidationError
 from cinema_ticketing.modules.cinemas.models import Cinema, Seat, Studio, StudioLayout
+from cinema_ticketing.modules.cinemas.service import (
+    build_studio_layout,
+    normalize_seat_row,
+    parse_seat_rows,
+    validate_seat_number,
+)
 
 TIMESTAMP = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -72,3 +81,74 @@ def test_studio_layout_is_frozen_value_object() -> None:
     )
     assert layout.total_capacity == 2
     assert [seat.seat_number for seat in layout.rows["A"]] == [1, 2]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("A-E", ["A", "B", "C", "D", "E"]),
+        ("C", ["C"]),
+        ("c", ["C"]),
+        ("a-a", ["A"]),
+        (["a", "B"], ["A", "B"]),
+        (["AA", "AB"], ["AA", "AB"]),
+    ],
+)
+def test_parse_seat_rows_accepts_ranges_lists_and_single_letters(raw, expected) -> None:
+    assert parse_seat_rows(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["", "  ", [], "E-A", "AA-AB", "A-", "1-5", ["A", "a"], ["A", "A"], ["A", 1], 42],
+)
+def test_parse_seat_rows_rejects_invalid_input(raw) -> None:
+    with pytest.raises(ValidationError):
+        parse_seat_rows(raw)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [(" a ", "A"), ("A", "A"), ("ab", "AB"), ("ZZ", "ZZ")]
+)
+def test_normalize_seat_row_uppercases_and_trims(raw, expected) -> None:
+    assert normalize_seat_row(raw) == expected
+
+
+@pytest.mark.parametrize("raw", ["", "ABCD", "A1", "1", "A B", "Å"])
+def test_normalize_seat_row_rejects_invalid_rows(raw) -> None:
+    with pytest.raises(ValidationError):
+        normalize_seat_row(raw)
+
+
+@pytest.mark.parametrize("valid", [1, 10, 32767])
+def test_validate_seat_number_accepts_positive_range(valid) -> None:
+    assert validate_seat_number(valid) == valid
+
+
+@pytest.mark.parametrize("invalid", [0, -1, 32768, "5", 2.0, True, None])
+def test_validate_seat_number_rejects_out_of_range_or_non_int(invalid) -> None:
+    with pytest.raises(ValidationError):
+        validate_seat_number(invalid)
+
+
+def test_build_studio_layout_groups_sorts_and_counts() -> None:
+    studio = make_studio()
+    seats = [
+        make_seat(3, "A", 3),
+        make_seat(1, "A", 1),
+        make_seat(5, "B", 2),
+        make_seat(2, "A", 2),
+        make_seat(4, "B", 1),
+    ]
+    layout = build_studio_layout(studio, seats)
+    assert isinstance(layout, StudioLayout)
+    assert list(layout.rows) == ["A", "B"]
+    assert [seat.seat_number for seat in layout.rows["A"]] == [1, 2, 3]
+    assert [seat.seat_number for seat in layout.rows["B"]] == [1, 2]
+    assert layout.total_capacity == 5
+    assert layout.studio == studio
+
+
+def test_build_studio_layout_without_seats_has_zero_capacity() -> None:
+    layout = build_studio_layout(make_studio(), [])
+    assert (layout.total_capacity, layout.rows) == (0, {})

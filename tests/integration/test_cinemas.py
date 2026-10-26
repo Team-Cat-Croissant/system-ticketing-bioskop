@@ -1,14 +1,20 @@
 """Integration test domain cinema/studio/seat terhadap PostgreSQL nyata."""
 
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
 import pytest
+from psycopg import IntegrityError
 
 from cinema_ticketing.core.exceptions import ConflictError, NotFoundError, ValidationError
+from cinema_ticketing.modules.cinemas.models import StudioLayout
 from cinema_ticketing.modules.cinemas.repository import (
     CinemaRepository,
     SeatRepository,
     StudioRepository,
 )
-from cinema_ticketing.modules.cinemas.service import CinemaService, StudioService
+from cinema_ticketing.modules.cinemas.service import CinemaService, SeatService, StudioService
 
 pytestmark = pytest.mark.integration
 
@@ -189,3 +195,109 @@ def test_studio_validation_conflict_and_deactivate_cascade(database) -> None:
     assert active_seats == 0  # kursi ikut dinonaktifkan secara atomik
     with pytest.raises(NotFoundError):
         studios.deactivate(999999)
+
+
+def test_seat_creation_layout_and_conflicts(database) -> None:
+    cinemas = CinemaService(database)
+    studios = StudioService(database)
+    seats = SeatService(database)
+    cinema = cinemas.create("Cinema Kursi", "Jl. Kursi 3", "Bekasi")
+    studio = studios.create(cinema.id, "Studio Kursi")
+
+    with pytest.raises(ValidationError):
+        seats.create_seat(studio.id, "AAAA", 1)
+    with pytest.raises(ValidationError):
+        seats.create_seat(studio.id, "A", 0)
+    with pytest.raises(ValidationError):
+        seats.create_seat(studio.id, "A", 1, "  ")
+    with pytest.raises(NotFoundError):
+        seats.create_seat(999999, "A", 1)
+
+    seat = seats.create_seat(studio.id, " a ", 5, " vip ")
+    assert (seat.seat_row, seat.seat_number, seat.seat_class) == ("A", 5, "VIP")
+    with pytest.raises(ConflictError, match="sudah ada di studio ini"):
+        seats.create_seat(studio.id, "A", 5)
+
+    generated = seats.generate_layout(studio.id, "A-C", 4)
+    assert len(generated) == 12  # baris A sudah berisi A5; A1-A4 ditambah, B dan C penuh
+    with pytest.raises(ConflictError, match="sudah memiliki kursi"):
+        seats.generate_layout(studio.id, "B-D", 2)
+
+    layout = seats.get_layout(studio.id)
+    assert isinstance(layout, StudioLayout)
+    assert layout.studio.studio_id == studio.id
+    assert layout.total_capacity == 13  # A1-A5, B1-B4, C1-C4
+    assert list(layout.rows) == ["A", "B", "C"]
+    assert [s.seat_number for s in layout.rows["A"]] == [1, 2, 3, 4, 5]
+    assert [s.seat_number for s in layout.rows["B"]] == [1, 2, 3, 4]
+
+    with pytest.raises(NotFoundError):
+        seats.get_layout(999999)
+    studios.deactivate(studio.id)
+    with pytest.raises(ConflictError):
+        seats.create_seat(studio.id, "Z", 1)
+    with pytest.raises(ConflictError):
+        seats.get_layout(studio.id)
+
+
+def test_seat_studio_immutable_trigger_guards_referenced_seats(database) -> None:
+    cinemas = CinemaService(database)
+    studios = StudioService(database)
+    seats = SeatService(database)
+    cinema = cinemas.create("Cinema Trigger", "Jl. Trigger 4")
+    studio = studios.create(cinema.id, "Studio Dasar")
+    target = studios.create(cinema.id, "Studio Tujuan")
+
+    movable = seats.create_seat(studio.id, "A", 1)
+    with database.transaction() as connection:  # belum direferensi tiket: boleh pindah
+        connection.execute(
+            "UPDATE seats SET studio_id = %s, updated_at = NOW() WHERE seat_id = %s",
+            (target.id, movable.seat_id),
+        )
+
+    referenced = seats.create_seat(studio.id, "B", 1)
+    now = datetime.now(UTC)
+    with database.transaction() as connection:
+        customer_id = connection.execute(
+            "INSERT INTO customers (username, email) VALUES (%s, %s) RETURNING customer_id",
+            ("Pemicu", f"{uuid4().hex}@example.com"),
+        ).fetchone()[0]
+        movie_id = connection.execute(
+            "INSERT INTO movies (title, duration_minutes) VALUES (%s, %s) RETURNING movie_id",
+            ("Film Pemicu", 90),
+        ).fetchone()[0]
+        showtime_id = connection.execute(
+            """
+            INSERT INTO showtimes (movie_id, studio_id, starts_at, ends_at, base_price)
+            VALUES (%s, %s, %s, %s, %s) RETURNING showtime_id
+            """,
+            (
+                movie_id,
+                studio.id,
+                now + timedelta(days=1),
+                now + timedelta(days=1, hours=2),
+                Decimal("40000.00"),
+            ),
+        ).fetchone()[0]
+        booking_id = connection.execute(
+            """
+            INSERT INTO bookings (booking_code, customer_id, total_amount, expires_at)
+            VALUES (%s, %s, %s, %s) RETURNING booking_id
+            """,
+            (uuid4().hex[:24], customer_id, Decimal("40000.00"), now + timedelta(minutes=15)),
+        ).fetchone()[0]
+        connection.execute(
+            """
+            INSERT INTO tickets (booking_id, showtime_id, seat_id, ticket_price)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (booking_id, showtime_id, referenced.seat_id, Decimal("40000.00")),
+        )
+
+    with pytest.raises(IntegrityError) as error:  # direferensi tiket: terkunci
+        with database.transaction() as connection:
+            connection.execute(
+                "UPDATE seats SET studio_id = %s WHERE seat_id = %s",
+                (target.id, referenced.seat_id),
+            )
+    assert error.value.sqlstate == "23514"

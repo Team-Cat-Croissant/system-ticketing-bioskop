@@ -132,9 +132,7 @@ class StudioRepository(SQLRepository[Studio]):
             (cinema_id,),
         )
 
-    def create(
-        self, cinema_id: int, studio_name: str, studio_type: str = "REGULAR"
-    ) -> Studio:
+    def create(self, cinema_id: int, studio_name: str, studio_type: str = "REGULAR") -> Studio:
         studio = self._fetch_one(
             f"""
             INSERT INTO studios (cinema_id, studio_name, studio_type)
