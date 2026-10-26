@@ -2,11 +2,13 @@
 
 import pytest
 
+from cinema_ticketing.core.exceptions import ConflictError, NotFoundError, ValidationError
 from cinema_ticketing.modules.cinemas.repository import (
     CinemaRepository,
     SeatRepository,
     StudioRepository,
 )
+from cinema_ticketing.modules.cinemas.service import CinemaService
 
 pytestmark = pytest.mark.integration
 
@@ -67,3 +69,72 @@ def test_repository_mutations_filters_and_batch_operations(database) -> None:
         # Kursi studio 'other' (C1) ikut nonaktif lewat cascade batch helper.
         assert seats.deactivate_by_cinema(cinema.id) == 0
         assert seats.list_by_studio(other.id, active_only=True) == []
+
+
+def test_cinema_lifecycle_and_atomic_cascade_soft_delete(database) -> None:
+    cinemas = CinemaService(database)
+
+    with pytest.raises(ValidationError):
+        cinemas.create("   ", "Jl. Kosong")
+    with pytest.raises(ValidationError):
+        cinemas.create("Nama", "   ")
+
+    cinema = cinemas.create("  Cinema Plaza  ", " Jl. Merdeka 1 ", " Bandung ")
+    assert (cinema.name, cinema.address, cinema.city) == (
+        "Cinema Plaza",
+        "Jl. Merdeka 1",
+        "Bandung",
+    )
+    plain = cinemas.create("Cinema Sederhana", "Jl. Sederhana")
+    assert plain.city is None
+
+    updated = cinemas.update(cinema.id, name="Cinema Plaza Utama", city="Cimahi")
+    assert (updated.name, updated.city) == ("Cinema Plaza Utama", "Cimahi")
+    assert cinemas.get(cinema.id).name == "Cinema Plaza Utama"
+
+    assert [row.id for row in cinemas.list_active("Cimahi")] == [cinema.id]
+    assert cinemas.list_active("Denpasar") == []
+
+    # Setup studio dan kursi memakai repository agar tes cascade bioskop terisolasi.
+    with database.transaction() as connection:
+        studio = StudioRepository(connection).create(cinema.id, "Studio 1")
+        other = StudioRepository(connection).create(cinema.id, "Studio 2")
+        SeatRepository(connection).batch_create(
+            studio.id, [("A", 1, "REGULAR"), ("A", 2, "REGULAR"), ("B", 1, "REGULAR")]
+        )
+        SeatRepository(connection).batch_create(other.id, [("A", 1, "REGULAR")])
+
+    cinemas.deactivate(cinema.id)
+    with database.transaction() as connection:
+        cinema_flag, active_studios, total_studios = connection.execute(
+            """
+            SELECT
+                (SELECT is_active FROM cinemas WHERE cinema_id = %s),
+                COUNT(*) FILTER (WHERE is_active),
+                COUNT(*)
+            FROM studios WHERE cinema_id = %s
+            """,
+            (cinema.id, cinema.id),
+        ).fetchone()
+        active_seats, total_seats = connection.execute(
+            """
+            SELECT COUNT(*) FILTER (WHERE s.is_active), COUNT(*)
+            FROM seats s
+            JOIN studios st ON st.studio_id = s.studio_id
+            WHERE st.cinema_id = %s
+            """,
+            (cinema.id,),
+        ).fetchone()
+    assert cinema_flag is False
+    assert (active_studios, total_studios) == (0, 2)
+    assert (active_seats, total_seats) == (0, 4)
+
+    cinemas.deactivate(cinema.id)  # idempoten; tidak error
+    assert cinemas.list_active("Cimahi") == []
+
+    with pytest.raises(NotFoundError):
+        cinemas.deactivate(999999)
+    with pytest.raises(NotFoundError):
+        cinemas.update(999999, name="Hantu")
+    with pytest.raises(ConflictError):
+        cinemas.update(cinema.id, name="Tidak Boleh")
