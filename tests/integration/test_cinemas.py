@@ -8,7 +8,7 @@ from cinema_ticketing.modules.cinemas.repository import (
     SeatRepository,
     StudioRepository,
 )
-from cinema_ticketing.modules.cinemas.service import CinemaService
+from cinema_ticketing.modules.cinemas.service import CinemaService, StudioService
 
 pytestmark = pytest.mark.integration
 
@@ -138,3 +138,54 @@ def test_cinema_lifecycle_and_atomic_cascade_soft_delete(database) -> None:
         cinemas.update(999999, name="Hantu")
     with pytest.raises(ConflictError):
         cinemas.update(cinema.id, name="Tidak Boleh")
+
+
+def test_studio_validation_conflict_and_deactivate_cascade(database) -> None:
+    cinemas = CinemaService(database)
+    studios = StudioService(database)
+    cinema = cinemas.create("Cinema Studio", "Jl. Studio 2", "Depok")
+
+    with pytest.raises(ValidationError):
+        studios.create(cinema.id, "   ")
+    with pytest.raises(ValidationError):
+        studios.create(cinema.id, "Studio Valid", "   ")
+    with pytest.raises(NotFoundError):
+        studios.create(999999, "Studio Yatim")
+
+    studio = studios.create(cinema.id, "  studio satu  ", " imax ")
+    assert (studio.studio_name, studio.studio_type) == ("studio satu", "IMAX")
+
+    with pytest.raises(ConflictError, match="sudah ada di bioskop ini"):
+        studios.create(cinema.id, "studio satu")
+    sibling = studios.create(cinema.id, "Studio Dua")
+    with pytest.raises(ConflictError, match="sudah ada di bioskop ini"):
+        studios.update(sibling.id, studio_name="studio satu")
+
+    renamed = studios.update(studio.id, studio_name="Studio Utama", studio_type="4DX")
+    assert (renamed.studio_name, renamed.studio_type) == ("Studio Utama", "4DX")
+    with pytest.raises(NotFoundError):
+        studios.update(999999, studio_name="Hantu")
+    with pytest.raises(ValidationError):
+        studios.update(studio.id, studio_name=" ")
+
+    # Setup kursi memakai repository agar tes deaktivasi studio terisolasi.
+    with database.transaction() as connection:
+        SeatRepository(connection).batch_create(
+            studio.id, [("A", 1, "REGULAR"), ("A", 2, "REGULAR")]
+        )
+    assert [row.studio_name for row in studios.list_by_cinema(cinema.id)] == [
+        "Studio Utama",
+        "Studio Dua",
+    ]
+    studios.deactivate(studio.id)
+    assert [row.studio_name for row in studios.list_by_cinema(cinema.id)] == ["Studio Dua"]
+    deactivated = studios.list_by_cinema(cinema.id, active_only=False)
+    assert [row.is_active for row in deactivated] == [False, True]
+    with database.transaction() as connection:
+        active_seats = connection.execute(
+            "SELECT COUNT(*) FROM seats WHERE studio_id = %s AND is_active",
+            (studio.id,),
+        ).fetchone()[0]
+    assert active_seats == 0  # kursi ikut dinonaktifkan secara atomik
+    with pytest.raises(NotFoundError):
+        studios.deactivate(999999)
