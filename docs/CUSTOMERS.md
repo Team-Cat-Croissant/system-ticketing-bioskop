@@ -108,7 +108,8 @@ operasi tulis menjalankan satu transaksi sesuai kontrak service.
 | `profile delete` | `--customer-id ID` |
 
 Field profil opsional: `--full-name TEXT`, `--description TEXT`, dan `--about TEXT`.
-Gunakan tanda kutip untuk teks yang memiliki spasi. Notasi `[]` dan `true/false/all`+pada tabel adalah penjelasan: pilih satu nilai tanpa mengetik kurung atau slash tersebut.
+Gunakan tanda kutip untuk teks yang memiliki spasi. Notasi `[]` dan `true/false/all`
+pada tabel adalah penjelasan: pilih satu nilai tanpa mengetik kurung atau slash tersebut.
 
 Contoh membuat customer sekaligus profile:
 
