@@ -185,3 +185,90 @@ class BookingService(ReadService[Booking]):
             return self.repository_type(connection).list_by_customer(
                 customer_id, limit=limit, offset=offset
             )
+
+    def cancel_reservation(self, booking_id: int) -> BookingWithTickets:
+        """Membatalkan reservasi booking (PENDING) dan membebaskan kursi tiket."""
+        with self._database.transaction() as connection:
+            booking_repo = self.repository_type(connection)
+            ticket_repo = self.ticket_repository_type(connection)
+
+            booking = booking_repo.get(booking_id)
+            if booking is None:
+                raise NotFoundError(f"Booking dengan ID {booking_id} tidak ditemukan.")
+
+            if booking.status == BookingStatus.PAID:
+                raise ConflictError("Booking yang sudah dibayar (PAID) tidak dapat dibatalkan.")
+            if booking.status == BookingStatus.EXPIRED:
+                raise ConflictError("Booking sudah kadaluarsa (EXPIRED), tidak dapat dibatalkan.")
+            if booking.status == BookingStatus.CANCELLED:
+                tickets = ticket_repo.list_by_booking(booking_id)
+                return BookingWithTickets(booking=booking, tickets=tickets)
+
+            updated_booking = booking_repo.update_status(
+                booking_id, BookingStatus.CANCELLED, expected_status=BookingStatus.PENDING
+            )
+            if updated_booking is None:
+                raise ConflictError("Status booking telah berubah oleh proses lain.")
+
+            ticket_repo.update_status_by_booking(booking_id, TicketStatus.CANCELLED)
+            tickets = ticket_repo.list_by_booking(booking_id)
+            return BookingWithTickets(booking=updated_booking, tickets=tickets)
+
+    def expire_booking(
+        self, booking_id: int, *, reference_time: datetime | None = None
+    ) -> BookingWithTickets:
+        """Mengakhiri masa berlaku reservasi yang telah melewati batas waktu expires_at."""
+        now = reference_time or datetime.now(UTC)
+        with self._database.transaction() as connection:
+            booking_repo = self.repository_type(connection)
+            ticket_repo = self.ticket_repository_type(connection)
+
+            booking = booking_repo.get(booking_id)
+            if booking is None:
+                raise NotFoundError(f"Booking dengan ID {booking_id} tidak ditemukan.")
+
+            if booking.status == BookingStatus.PAID:
+                raise ConflictError("Booking yang sudah dibayar tidak dapat dikadaluarsakan.")
+            if booking.status == BookingStatus.CANCELLED:
+                raise ConflictError("Booking yang sudah dibatalkan tidak dapat dikadaluarsakan.")
+            if booking.status == BookingStatus.EXPIRED:
+                tickets = ticket_repo.list_by_booking(booking_id)
+                return BookingWithTickets(booking=booking, tickets=tickets)
+
+            if booking.expires_at > now:
+                raise ConflictError("Waktu reservasi booking belum melewati batas kedaluwarsa.")
+
+            updated_booking = booking_repo.update_status(
+                booking_id, BookingStatus.EXPIRED, expected_status=BookingStatus.PENDING
+            )
+            if updated_booking is None:
+                raise ConflictError("Status booking telah berubah oleh proses lain.")
+
+            ticket_repo.update_status_by_booking(booking_id, TicketStatus.EXPIRED)
+            tickets = ticket_repo.list_by_booking(booking_id)
+            return BookingWithTickets(booking=updated_booking, tickets=tickets)
+
+    def expire_stale_bookings(
+        self, *, reference_time: datetime | None = None, limit: int = 100
+    ) -> int:
+        """Batch cleaner untuk menandai booking PENDING yang telah kadaluarsa menjadi EXPIRED."""
+        now = reference_time or datetime.now(UTC)
+        expired_count = 0
+        with self._database.transaction() as connection:
+            booking_repo = self.repository_type(connection)
+            ticket_repo = self.ticket_repository_type(connection)
+
+            stale_bookings = booking_repo.list_expired_pending(now, limit=limit)
+            for booking in stale_bookings:
+                updated = booking_repo.update_status(
+                    booking.booking_id,
+                    BookingStatus.EXPIRED,
+                    expected_status=BookingStatus.PENDING,
+                )
+                if updated is not None:
+                    ticket_repo.update_status_by_booking(
+                        booking.booking_id, TicketStatus.EXPIRED
+                    )
+                    expired_count += 1
+        return expired_count
+
