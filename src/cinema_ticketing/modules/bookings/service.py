@@ -51,7 +51,11 @@ class BookingService(ReadService[Booking]):
         """
         valid_seats = validate_seat_selection(seat_ids)
         valid_minutes = validate_expiration_minutes(expires_in_minutes)
-        code = validate_booking_code(booking_code) if booking_code is not None else generate_booking_code()
+        code = (
+            validate_booking_code(booking_code)
+            if booking_code is not None
+            else generate_booking_code()
+        )
 
         try:
             with self._database.transaction() as connection:
@@ -148,7 +152,9 @@ class BookingService(ReadService[Booking]):
         except UniqueViolation as exc:
             constraint = getattr(exc.diag, "constraint_name", "")
             if constraint == "uq_tickets_active_showtime_seat":
-                raise ConflictError("Salah satu atau lebih kursi yang dipilih telah dipesan pengguna lain.") from exc
+                raise ConflictError(
+                    "Salah satu atau lebih kursi yang dipilih telah dipesan pengguna lain."
+                ) from exc
             if constraint == "uq_bookings_code":
                 raise ConflictError(f"Kode booking '{code}' sudah pernah digunakan.") from exc
             raise ConflictError("Operasi pemesanan melanggar batasan keunikan data.") from exc
@@ -266,9 +272,7 @@ class BookingService(ReadService[Booking]):
                     expected_status=BookingStatus.PENDING,
                 )
                 if updated is not None:
-                    ticket_repo.update_status_by_booking(
-                        booking.booking_id, TicketStatus.EXPIRED
-                    )
+                    ticket_repo.update_status_by_booking(booking.booking_id, TicketStatus.EXPIRED)
                     expired_count += 1
         return expired_count
 
@@ -286,9 +290,7 @@ class BookingService(ReadService[Booking]):
                     f"Booking berstatus {booking.status}, tidak dapat diproses pembayarannya."
                 )
             if booking.expires_at <= now:
-                raise ConflictError(
-                    "Masa reservasi booking telah kadaluarsa, pembayaran ditolak."
-                )
+                raise ConflictError("Masa reservasi booking telah kadaluarsa, pembayaran ditolak.")
             return booking
 
     @classmethod
@@ -344,5 +346,3 @@ class BookingService(ReadService[Booking]):
         """Standalone helper untuk mengonfirmasi pembayaran dalam transaksi tersendiri."""
         with self._database.transaction() as connection:
             return self.mark_paid(connection, booking_id, paid_at=paid_at)
-
-

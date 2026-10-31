@@ -108,9 +108,7 @@ class BookingRepository(SQLRepository[Booking]):
             (new_status.value, booking_id),
         )
 
-    def list_expired_pending(
-        self, reference_time: datetime, *, limit: int = 100
-    ) -> list[Booking]:
+    def list_expired_pending(self, reference_time: datetime, *, limit: int = 100) -> list[Booking]:
         _validate_pagination(limit, 0)
         return self._fetch_all(
             f"""
