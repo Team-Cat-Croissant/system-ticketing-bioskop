@@ -23,12 +23,15 @@ def validate_booking_code(value: str) -> str:
     code = value.strip().upper()
     if not BOOKING_CODE_PATTERN.fullmatch(code):
         raise ValidationError(
-            "Kode booking harus berupa 4–32 karakter alfanumerik (huruf kapital, angka, strip, atau underscore)."
+            "Kode booking harus berupa 4–32 karakter alfanumerik "
+            "(huruf kapital, angka, strip, atau underscore)."
         )
     return code
 
 
-def validate_seat_selection(seat_ids: list[int], *, max_seats: int = MAX_SEATS_PER_BOOKING) -> list[int]:
+def validate_seat_selection(
+    seat_ids: list[int], *, max_seats: int = MAX_SEATS_PER_BOOKING
+) -> list[int]:
     """Validasi pilihan kursi: tidak kosong, tidak duplikat, dan dalam batas kuota."""
     if not isinstance(seat_ids, (list, tuple, set)):
         raise ValidationError("Daftar kursi harus berupa list atau kumpulan bilangan bulat.")
@@ -53,5 +56,7 @@ def validate_seat_selection(seat_ids: list[int], *, max_seats: int = MAX_SEATS_P
 def validate_expiration_minutes(minutes: int) -> int:
     """Validasi masa aktif hold reservasi sebelum batas kadaluarsa (1–60 menit)."""
     if not isinstance(minutes, int) or isinstance(minutes, bool) or not 1 <= minutes <= 60:
-        raise ValidationError("Durasi hold reservasi harus berupa bilangan bulat antara 1–60 menit.")
+        raise ValidationError(
+            "Durasi hold reservasi harus berupa bilangan bulat antara 1–60 menit."
+        )
     return minutes
