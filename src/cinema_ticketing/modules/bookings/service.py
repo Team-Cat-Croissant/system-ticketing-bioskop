@@ -272,3 +272,77 @@ class BookingService(ReadService[Booking]):
                     expired_count += 1
         return expired_count
 
+    def validate_payable(
+        self, booking_id: int, *, reference_time: datetime | None = None
+    ) -> Booking:
+        """Memvalidasi apakah booking dapat dibayar (harus PENDING dan belum lewat expires_at)."""
+        now = reference_time or datetime.now(UTC)
+        with self._database.transaction() as connection:
+            booking = self.repository_type(connection).get(booking_id)
+            if booking is None:
+                raise NotFoundError(f"Booking dengan ID {booking_id} tidak ditemukan.")
+            if booking.status != BookingStatus.PENDING:
+                raise ConflictError(
+                    f"Booking berstatus {booking.status}, tidak dapat diproses pembayarannya."
+                )
+            if booking.expires_at <= now:
+                raise ConflictError(
+                    "Masa reservasi booking telah kadaluarsa, pembayaran ditolak."
+                )
+            return booking
+
+    @classmethod
+    def mark_paid(
+        cls,
+        connection: Connection,
+        booking_id: int,
+        *,
+        paid_at: datetime | None = None,
+    ) -> BookingWithTickets:
+        """Kontrak lintas domain untuk modul Payment (Dimas).
+
+        Memperbarui status booking menjadi PAID dan seluruh tiket menjadi ISSUED
+        menggunakan koneksi transaksi psycopg yang sama milik modul payment.
+        """
+        effective_time = paid_at or datetime.now(UTC)
+        booking_repo = cls.repository_type(connection)
+        ticket_repo = cls.ticket_repository_type(connection)
+
+        booking = booking_repo.get(booking_id)
+        if booking is None:
+            raise NotFoundError(f"Booking dengan ID {booking_id} tidak ditemukan.")
+
+        if booking.status == BookingStatus.PAID:
+            tickets = ticket_repo.list_by_booking(booking_id)
+            return BookingWithTickets(booking=booking, tickets=tickets)
+
+        if booking.status != BookingStatus.PENDING:
+            raise ConflictError(
+                f"Booking berstatus {booking.status}, tidak dapat diubah menjadi PAID."
+            )
+
+        if booking.expires_at <= effective_time:
+            raise ConflictError(
+                "Masa reservasi booking telah kadaluarsa sebelum pembayaran selesai."
+            )
+
+        updated_booking = booking_repo.update_status(
+            booking_id, BookingStatus.PAID, expected_status=BookingStatus.PENDING
+        )
+        if updated_booking is None:
+            raise ConflictError("Status booking telah berubah oleh proses lain.")
+
+        ticket_repo.update_status_by_booking(
+            booking_id, TicketStatus.ISSUED, issued_at=effective_time
+        )
+        tickets = ticket_repo.list_by_booking(booking_id)
+        return BookingWithTickets(booking=updated_booking, tickets=tickets)
+
+    def confirm_payment(
+        self, booking_id: int, *, paid_at: datetime | None = None
+    ) -> BookingWithTickets:
+        """Standalone helper untuk mengonfirmasi pembayaran dalam transaksi tersendiri."""
+        with self._database.transaction() as connection:
+            return self.mark_paid(connection, booking_id, paid_at=paid_at)
+
+
