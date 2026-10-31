@@ -43,3 +43,15 @@ class Ticket(Record):
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "status", TicketStatus(self.status))
+
+
+@dataclass(frozen=True, kw_only=True)
+class BookingWithTickets:
+    """Agregat pemesanan tiket yang memuat data booking dan seluruh tiketnya."""
+
+    booking: Booking
+    tickets: list[Ticket]
+
+    @property
+    def id(self) -> int:
+        return self.booking.booking_id
