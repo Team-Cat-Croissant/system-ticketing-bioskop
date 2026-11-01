@@ -8,6 +8,19 @@ def test_normalize_email() -> None:
     assert normalize_email("  DEMO@Example.COM  ") == "demo@example.com"
 
 
+def test_email_length_is_checked_after_unicode_normalization() -> None:
+    email = "İ" * 148 + "@example.com"
+    assert len(email) == 160
+    with pytest.raises(ValidationError, match="160"):
+        normalize_email(email)
+
+
+def test_unicode_email_at_normalized_column_boundary_is_accepted() -> None:
+    normalized = normalize_email("İ" * 74 + "@example.com")
+    assert len(normalized) == 160
+    assert normalized == "i\u0307" * 74 + "@example.com"
+
+
 @pytest.mark.parametrize("value", ["", "abc", "a@b", "a b@example.com", "a@@example.com"])
 def test_invalid_email(value: str) -> None:
     with pytest.raises(ValidationError):

@@ -5,6 +5,8 @@ from psycopg import Connection
 from psycopg.rows import class_row
 
 from cinema_ticketing.database.base import Record
+from cinema_ticketing.shared.limits import DEFAULT_PAGE_SIZE
+from cinema_ticketing.shared.validators import validate_pagination
 
 ModelT = TypeVar("ModelT", bound=Record)
 
@@ -15,7 +17,7 @@ class Repository(ABC, Generic[ModelT]):
         """Cari satu entitas berdasarkan primary key."""
 
     @abstractmethod
-    def list(self, *, limit: int = 100, offset: int = 0) -> list[ModelT]:
+    def list(self, *, limit: int = DEFAULT_PAGE_SIZE, offset: int = 0) -> list[ModelT]:
         """Baca entitas dengan pagination."""
 
 
@@ -42,7 +44,6 @@ class SQLRepository(Repository[ModelT]):
     def get(self, entity_id: int) -> ModelT | None:
         return self._fetch_one(self.get_query, (entity_id,))
 
-    def list(self, *, limit: int = 100, offset: int = 0) -> list[ModelT]:
-        if not 1 <= limit <= 1000 or offset < 0:
-            raise ValueError("Limit harus 1–1000 dan offset tidak boleh negatif.")
+    def list(self, *, limit: int = DEFAULT_PAGE_SIZE, offset: int = 0) -> list[ModelT]:
+        validate_pagination(limit, offset)
         return self._fetch_all(self.list_query, (limit, offset))

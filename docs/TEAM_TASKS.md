@@ -44,6 +44,16 @@ meninjau hubungan antarmodul; pemilik domain lain tetap menulis implementasinya 
 migration terkait, tes domain, serta catatan kontribusi Yusep. Contoh create/list pelanggan
 yang telah ada dalam baseline belum mewakili CRUD lengkap atau pekerjaan Yusep yang selesai.
 
+**Pembaruan implementasi lokal, 26 Oktober 2026:** CRUD customer/profile, pencarian/detail,
+aktif/nonaktif, validasi, transaksi gabungan, tes domain, dan demo telah tersedia pada
+branch `feature/customer-management`. Semua operasi customer/profile juga tersedia sebagai
+argumen CLI pada `main.py`. Suite penuh lulus 169 tes, termasuk regresi normalisasi email
+Unicode dan validasi pagination bersama. Panduan serta batas
+integrasi ada di [CUSTOMERS.md](CUSTOMERS.md). Checklist penerimaan di atas tetap menunggu
+PR dan review tim; koordinasi integrasi serta aturan customer nonaktif saat booking
+masih perlu disepakati bersama Adam. Fondasi yang sudah ada ditinjau melalui kode dan tes,
+tanpa mengubah migration lama atau mengimplementasikan domain anggota lain.
+
 ## Falih — Cinema, Movie & Showtime Management
 
 - [ ] Melengkapi CRUD cinema, studio, seat, movie, dan showtime.
