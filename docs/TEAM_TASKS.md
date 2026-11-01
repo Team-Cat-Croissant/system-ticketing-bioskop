@@ -59,14 +59,14 @@ validasi bisnis, tes domain, dan catatan kontribusi Falih.
 
 ## Adam — Booking & Ticket Transaction
 
-- [ ] Membuat reservasi satu atau beberapa kursi pada satu jadwal.
-- [ ] Memvalidasi customer, jadwal, studio, ketersediaan kursi, dan waktu reservasi.
-- [ ] Menghitung total dan menyimpan snapshot harga pada `tickets.ticket_price`.
-- [ ] Membuat kode booking unik dan tiket berstatus `RESERVED` secara atomik.
-- [ ] Membatalkan serta mengakhiri masa reservasi; booking dan tiket berubah bersama.
-- [ ] Menangani konflik kursi, rollback multi-kursi, dan upaya reservasi bersamaan.
-- [ ] Menyepakati kontrak perubahan status booking/tiket bersama Dimas.
-- [ ] Menulis booking/ticket unit test, concurrent booking test, dan rollback test.
+- [x] Membuat reservasi satu atau beberapa kursi pada satu jadwal.
+- [x] Memvalidasi customer, jadwal, studio, ketersediaan kursi, dan waktu reservasi.
+- [x] Menghitung total dan menyimpan snapshot harga pada `tickets.ticket_price`.
+- [x] Membuat kode booking unik dan tiket berstatus `RESERVED` secara atomik.
+- [x] Membatalkan serta mengakhiri masa reservasi; booking dan tiket berubah bersama.
+- [x] Menangani konflik kursi, rollback multi-kursi, dan upaya reservasi bersamaan.
+- [ ] Menyepakati kontrak perubahan status booking/tiket bersama Dimas (implementasi mark_paid telah siap, menunggu konfirmasi Dimas di PR #3).
+- [x] Menulis booking/ticket unit test, concurrent booking test, dan rollback test.
 
 **Deliverables:** booking/ticket services, repository, aturan reservasi, bukti ACID,
 tes concurrency/rollback, dan catatan kontribusi Adam.

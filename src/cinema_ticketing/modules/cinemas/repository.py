@@ -203,6 +203,19 @@ class SeatRepository(SQLRepository[Seat]):
         LIMIT %s OFFSET %s
     """
 
+    def get_many(self, seat_ids: list[int]) -> list[Seat]:
+        """Ambil data banyak kursi sekaligus berdasarkan daftar primary key seat_id."""
+        if not seat_ids:
+            return []
+        return self._fetch_all(
+            f"""
+            SELECT {SEAT_COLUMNS}
+            FROM seats
+            WHERE seat_id = ANY(%s)
+            """,
+            (seat_ids,),
+        )
+
     def list_by_studio(self, studio_id: int, active_only: bool = True) -> list[Seat]:
         condition = "AND is_active" if active_only else ""
         return self._fetch_all(
