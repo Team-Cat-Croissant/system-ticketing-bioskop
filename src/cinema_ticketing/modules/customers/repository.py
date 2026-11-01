@@ -7,14 +7,14 @@ class CustomerRepository(SQLRepository[Customer]):
     get_query = """
         SELECT
             customer_id, username, email,
-            phone, created_at
+            phone, created_at, is_active
         FROM customers
         WHERE customer_id = %s
     """
     list_query = """
         SELECT
             customer_id, username, email,
-            phone, created_at
+            phone, created_at, is_active
         FROM customers
         ORDER BY customer_id
         LIMIT %s OFFSET %s
@@ -25,7 +25,7 @@ class CustomerRepository(SQLRepository[Customer]):
             """
             SELECT
                 customer_id, username, email,
-                phone, created_at
+                phone, created_at, is_active
             FROM customers
             WHERE email = %s
             """,
@@ -39,7 +39,7 @@ class CustomerRepository(SQLRepository[Customer]):
             VALUES (%s, %s, %s)
             RETURNING
                 customer_id, username, email,
-                phone, created_at
+                phone, created_at, is_active
             """,
             (username, email, phone),
         )
