@@ -17,6 +17,9 @@ from cinema_ticketing.modules.bookings.validators import (
     validate_expiration_minutes,
     validate_seat_selection,
 )
+from cinema_ticketing.modules.cinemas.repository import SeatRepository
+from cinema_ticketing.modules.customers.repository import CustomerRepository
+from cinema_ticketing.modules.movies.repository import ShowtimeRepository
 from cinema_ticketing.shared.service import ReadService
 
 
@@ -59,65 +62,46 @@ class BookingService(ReadService[Booking]):
 
         try:
             with self._database.transaction() as connection:
-                # 1. Validasi keberadaan dan keaktifan pelanggan
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        "SELECT customer_id, is_active FROM customers WHERE customer_id = %s",
-                        (customer_id,),
-                    )
-                    customer_row = cursor.fetchone()
-                    if customer_row is None:
-                        raise NotFoundError(f"Pelanggan dengan ID {customer_id} tidak ditemukan.")
-                    if not customer_row[1]:
-                        raise ConflictError(f"Pelanggan dengan ID {customer_id} sedang nonaktif.")
-
-                    # 2. Validasi jadwal penayangan film
-                    cursor.execute(
-                        """
-                        SELECT showtime_id, studio_id, starts_at, base_price, status
-                        FROM showtimes
-                        WHERE showtime_id = %s
-                        """,
-                        (showtime_id,),
-                    )
-                    showtime_row = cursor.fetchone()
-                    if showtime_row is None:
-                        raise NotFoundError(f"Jadwal dengan ID {showtime_id} tidak ditemukan.")
-
-                    _, studio_id, starts_at, base_price, st_status = showtime_row
-                    if ShowtimeStatus(st_status) != ShowtimeStatus.SCHEDULED:
-                        raise ConflictError(
-                            f"Jadwal penayangan berstatus {st_status}, tiket tidak dapat dipesan."
-                        )
-                    if starts_at <= datetime.now(UTC):
-                        raise ConflictError("Jadwal penayangan sudah dimulai atau telah lewat.")
-
-                    # 3. Validasi kursi fisik studio
-                    cursor.execute(
-                        """
-                        SELECT seat_id, studio_id, is_active
-                        FROM seats
-                        WHERE seat_id = ANY(%s)
-                        """,
-                        (valid_seats,),
-                    )
-                    seats_found = cursor.fetchall()
-                    seat_map = {row[0]: (row[1], row[2]) for row in seats_found}
-
-                    for sid in valid_seats:
-                        if sid not in seat_map:
-                            raise NotFoundError(f"Kursi dengan ID {sid} tidak ditemukan.")
-                        seat_studio_id, seat_is_active = seat_map[sid]
-                        if not seat_is_active:
-                            raise ConflictError(f"Kursi ID {sid} sedang nonaktif.")
-                        if seat_studio_id != studio_id:
-                            raise ConflictError(
-                                f"Kursi ID {sid} berada di studio ID {seat_studio_id}, "
-                                f"bukan studio jadwal ({studio_id})."
-                            )
-
+                customer_repo = CustomerRepository(connection)
+                showtime_repo = ShowtimeRepository(connection)
+                seat_repo = SeatRepository(connection)
                 booking_repo = self.repository_type(connection)
                 ticket_repo = self.ticket_repository_type(connection)
+
+                # 1. Validasi keberadaan dan keaktifan pelanggan lewat CustomerRepository
+                customer = customer_repo.get(customer_id)
+                if customer is None:
+                    raise NotFoundError(f"Pelanggan dengan ID {customer_id} tidak ditemukan.")
+                if not getattr(customer, "is_active", True):
+                    raise ConflictError(f"Pelanggan dengan ID {customer_id} sedang nonaktif.")
+
+                # 2. Validasi jadwal penayangan film lewat ShowtimeRepository
+                showtime = showtime_repo.get(showtime_id)
+                if showtime is None:
+                    raise NotFoundError(f"Jadwal dengan ID {showtime_id} tidak ditemukan.")
+                if showtime.status != ShowtimeStatus.SCHEDULED:
+                    raise ConflictError(
+                        f"Jadwal penayangan berstatus {showtime.status.value}, "
+                        "tiket tidak dapat dipesan."
+                    )
+                if showtime.starts_at <= datetime.now(UTC):
+                    raise ConflictError("Jadwal penayangan sudah dimulai atau telah lewat.")
+
+                # 3. Validasi kursi fisik studio lewat SeatRepository.get_many
+                seats = seat_repo.get_many(valid_seats)
+                seat_map = {s.seat_id: s for s in seats}
+
+                for sid in valid_seats:
+                    if sid not in seat_map:
+                        raise NotFoundError(f"Kursi dengan ID {sid} tidak ditemukan.")
+                    seat = seat_map[sid]
+                    if not seat.is_active:
+                        raise ConflictError(f"Kursi ID {sid} sedang nonaktif.")
+                    if seat.studio_id != showtime.studio_id:
+                        raise ConflictError(
+                            f"Kursi ID {sid} berada di studio ID {seat.studio_id}, "
+                            f"bukan studio jadwal ({showtime.studio_id})."
+                        )
 
                 # 4. Pre-check ketersediaan kursi aktif
                 active_seats = ticket_repo.get_active_seat_ids(showtime_id, valid_seats)
@@ -127,7 +111,7 @@ class BookingService(ReadService[Booking]):
                     )
 
                 # 5. Hitung total dan buat record booking
-                total_amount = base_price * Decimal(len(valid_seats))
+                total_amount = showtime.base_price * Decimal(len(valid_seats))
                 expires_at = datetime.now(UTC) + timedelta(minutes=valid_minutes)
 
                 booking = booking_repo.create(
@@ -139,7 +123,7 @@ class BookingService(ReadService[Booking]):
                 )
 
                 # 6. Buat tiket berstatus RESERVED dengan snapshot harga showtime
-                seat_prices = [(sid, base_price) for sid in valid_seats]
+                seat_prices = [(sid, showtime.base_price) for sid in valid_seats]
                 tickets = ticket_repo.batch_create(
                     booking_id=booking.booking_id,
                     showtime_id=showtime_id,

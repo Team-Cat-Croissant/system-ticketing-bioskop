@@ -114,11 +114,11 @@ class BookingRepository(SQLRepository[Booking]):
             f"""
             SELECT {BOOKING_COLUMNS}
             FROM bookings
-            WHERE status = 'PENDING' AND expires_at <= %s
+            WHERE status = %s AND expires_at <= %s
             ORDER BY expires_at ASC
             LIMIT %s
             """,
-            (reference_time, limit),
+            (BookingStatus.PENDING.value, reference_time, limit),
         )
 
 
@@ -163,13 +163,23 @@ class TicketRepository(SQLRepository[Ticket]):
         seat_prices: list[tuple[int, Decimal]],
         status: TicketStatus = TicketStatus.RESERVED,
     ) -> list[Ticket]:
+        """INSERT banyak tiket dalam satu statement SQL multi-row (1 database round-trip)."""
         if not seat_prices:
             return []
-        created: list[Ticket] = []
-        for seat_id, price in seat_prices:
-            ticket = self.create(booking_id, showtime_id, seat_id, price, status)
-            created.append(ticket)
-        return created
+        placeholders = ", ".join(["(%s, %s, %s, %s, %s)"] * len(seat_prices))
+        parameters = tuple(
+            value
+            for seat_id, price in seat_prices
+            for value in (booking_id, showtime_id, seat_id, price, status.value)
+        )
+        return self._fetch_all(
+            f"""
+            INSERT INTO tickets (booking_id, showtime_id, seat_id, ticket_price, status)
+            VALUES {placeholders}
+            RETURNING {TICKET_COLUMNS}
+            """,
+            parameters,
+        )
 
     def list_by_booking(self, booking_id: int) -> list[Ticket]:
         return self._fetch_all(

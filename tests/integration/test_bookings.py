@@ -393,7 +393,7 @@ def test_concurrent_double_booking_race_condition(database, booking_env) -> None
 
     db_url = os.getenv("TEST_DATABASE_URL")
     if not db_url:
-        return
+        pytest.skip("Atur TEST_DATABASE_URL untuk menjalankan concurrency test.")
 
     real_db = Database(Settings(database_url=db_url))
     service = BookingService(real_db)

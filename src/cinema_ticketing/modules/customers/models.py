@@ -13,6 +13,7 @@ class Customer(Record):
     email: str
     phone: str | None
     created_at: datetime
+    is_active: bool = True
 
     @property
     def id(self) -> int:
