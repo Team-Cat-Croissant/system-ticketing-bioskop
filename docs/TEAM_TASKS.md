@@ -65,7 +65,7 @@ validasi bisnis, tes domain, dan catatan kontribusi Falih.
 - [x] Membuat kode booking unik dan tiket berstatus `RESERVED` secara atomik.
 - [x] Membatalkan serta mengakhiri masa reservasi; booking dan tiket berubah bersama.
 - [x] Menangani konflik kursi, rollback multi-kursi, dan upaya reservasi bersamaan.
-- [x] Menyepakati kontrak perubahan status booking/tiket bersama Dimas.
+- [ ] Menyepakati kontrak perubahan status booking/tiket bersama Dimas (implementasi mark_paid telah siap, menunggu konfirmasi Dimas di PR #3).
 - [x] Menulis booking/ticket unit test, concurrent booking test, dan rollback test.
 
 **Deliverables:** booking/ticket services, repository, aturan reservasi, bukti ACID,
