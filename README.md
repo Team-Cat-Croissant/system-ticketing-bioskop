@@ -265,6 +265,48 @@ python -m cinema_ticketing customer delete --customer-id 2
 profile dalam satu transaksi. Customer yang memiliki riwayat booking tidak dapat dihapus;
 gunakan `deactivate` untuk menonaktifkannya sambil mempertahankan histori.
 
+### 7. Kelola bioskop, studio, dan denah kursi
+
+```bash
+# Tambah cabang bioskop baru
+python -m cinema_ticketing cinema create --name "Grand Mall Cinema" --address "Jl. Boulevard No. 1" --city "Jakarta"
+
+# Tambah studio di bioskop (cinema ID: 1)
+python -m cinema_ticketing studio create --cinema-id 1 --studio-name "Studio 1" --studio-type "IMAX"
+
+# Buat denah kursi otomatis baris A sampai D, masing-masing 10 kursi
+python -m cinema_ticketing seat generate --studio-id 1 --rows "A-D" --seats-per-row 10 --seat-class "REGULAR"
+
+# Tampilkan struktur denah kursi studio
+python -m cinema_ticketing studio layout --studio-id 1
+
+# Nonaktifkan bioskop (cascade soft-delete: bioskop, seluruh studio, dan kursinya nonaktif bersama)
+python -m cinema_ticketing cinema deactivate --cinema-id 1
+```
+
+### 8. Kelola katalog film, jadwal tayang, dan ketersediaan kursi
+
+```bash
+# Tambah film baru ke katalog
+python -m cinema_ticketing movie create --title "Inception" --duration-minutes 148 --genre "Sci-Fi" --age-rating "13+"
+
+# Cari film aktif berdasarkan judul
+python -m cinema_ticketing movie list --search "Inception"
+
+# Buat jadwal tayang (ends_at otomatis dihitung: starts_at + 148 menit)
+python -m cinema_ticketing showtime create \
+  --movie-id 1 \
+  --studio-id 1 \
+  --starts-at "2026-12-01T14:00:00+07:00" \
+  --base-price 50000
+
+# Lihat ketersediaan kursi real-time jadwal (is_reserved berdasarkan tiket aktif)
+python -m cinema_ticketing showtime availability --showtime-id 1
+
+# Batalkan jadwal penayangan (otomatis membebaskan slot waktu studio)
+python -m cinema_ticketing showtime cancel --showtime-id 1
+```
+
 ## Daftar seluruh action CLI
 
 Tambahkan awalan `python -m cinema_ticketing` sebelum modul dan action pada tabel berikut.
@@ -289,6 +331,32 @@ Notasi `[]` menunjukkan argumen opsional; tanda tersebut tidak diketik di termin
 | `profile get` | `--customer-id ID` |
 | `profile update` | `--customer-id ID`, ditambah field profile opsional |
 | `profile delete` | `--customer-id ID` |
+| `cinema create` | `--name NAME --address ADDRESS [--city CITY]` |
+| `cinema list` | `[--city CITY] [--limit 100] [--offset 0]` |
+| `cinema get` | `--cinema-id ID` |
+| `cinema update` | `--cinema-id ID [--name NAME] [--address ADDRESS] [--city CITY]` |
+| `cinema deactivate` | `--cinema-id ID` (cascade soft-delete) |
+| `studio create` | `--cinema-id ID --studio-name NAME [--studio-type REGULAR]` |
+| `studio list` | `--cinema-id ID [--active true|all]` |
+| `studio get` | `--studio-id ID` |
+| `studio update` | `--studio-id ID [--studio-name NAME] [--studio-type TYPE]` |
+| `studio deactivate` | `--studio-id ID` |
+| `studio layout` | `--studio-id ID` |
+| `seat create` | `--studio-id ID --seat-row ROW --seat-number NUMBER [--seat-class REGULAR]` |
+| `seat generate` | `--studio-id ID --rows RANGE_OR_LIST --seats-per-row NUMBER [--seat-class REGULAR]` |
+| `seat list` | `--studio-id ID [--active true|all]` |
+| `seat deactivate` | `--seat-id ID` |
+| `movie create` | `--title TITLE --duration-minutes MINS [--genre GENRE] [--age-rating SU]` |
+| `movie list` | `[--genre GENRE] [--search QUERY] [--limit 100] [--offset 0]` |
+| `movie get` | `--movie-id ID` |
+| `movie update` | `--movie-id ID [--title TITLE] [--duration-minutes MINS] [--genre GENRE] [--age-rating RATING]` |
+| `movie deactivate` | `--movie-id ID` (soft-delete & batalkan jadwal mendatang) |
+| `showtime create` | `--movie-id ID --studio-id ID --starts-at ISO_DATETIME --base-price PRICE [--ends-at ISO_DATETIME]` |
+| `showtime list` | `[--movie-id ID] [--studio-id ID] [--limit 100] [--offset 0]` |
+| `showtime get` | `--showtime-id ID` |
+| `showtime cancel` | `--showtime-id ID` |
+| `showtime complete` | `--showtime-id ID` |
+| `showtime availability` | `--showtime-id ID` |
 
 Field profile opsional: `--full-name TEXT`, `--description TEXT`, `--about TEXT`.
 Untuk bantuan setiap modul atau action:
@@ -299,6 +367,12 @@ python -m cinema_ticketing customer --help
 python -m cinema_ticketing profile --help
 python -m cinema_ticketing customer update-with-profile --help
 python -m cinema_ticketing profile create --help
+python -m cinema_ticketing cinema --help
+python -m cinema_ticketing studio --help
+python -m cinema_ticketing seat --help
+python -m cinema_ticketing movie --help
+python -m cinema_ticketing showtime --help
+python -m cinema_ticketing showtime availability --help
 ```
 
 `--check-db` digunakan sendiri dan tidak digabungkan dengan action customer/profile.
