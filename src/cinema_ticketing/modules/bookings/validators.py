@@ -10,7 +10,7 @@ DEFAULT_EXPIRATION_MINUTES = 15
 
 
 def generate_booking_code() -> str:
-    """Generate kode booking unik dengan format BK-YYYYMMDD-XXXX."""
+    """Generate kode booking unik dengan format BK-YYYYMMDDHHMM-XXXXXX."""
     timestamp = datetime.now(UTC).strftime("%Y%m%d%H%M")
     suffix = secrets.token_hex(3).upper()
     return f"BK-{timestamp}-{suffix}"
