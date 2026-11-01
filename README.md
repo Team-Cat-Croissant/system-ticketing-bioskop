@@ -1,218 +1,411 @@
 # Cinema Ticketing Management System
 
-Boilerplate service dan database untuk proyek **Sistem Basis Data & Pemrograman Berorientasi
-Objek**. Python 3.11+, PostgreSQL, **psycopg 3**, dan Pytest.
+Proyek **Sistem Basis Data & Pemrograman Berorientasi Objek** menggunakan Python 3.11+,
+PostgreSQL, psycopg 3, dan Pytest. Aplikasi dijalankan melalui terminal dengan argumen CLI.
+Semua query menggunakan SQL eksplisit, tanpa ORM atau query builder.
 
-Semua query ditulis sebagai SQL eksplisit. Tidak ada ORM atau query builder.
-Class di `models.py` adalah dataclass Python untuk membawa hasil query. Nama kolom, PK,
-dan FK mengikuti [ERD final](docs/ERD_Final_Sistem_Ticketing_Bioskop.drawio); kolom legacy
-versi sebelumnya dipertahankan di database untuk menjaga data yang sudah ada.
+**Fitur yang sudah dapat digunakan:** CRUD customer dan profile, pencarian, pagination,
+detail customer beserta profile, aktif/nonaktif pelanggan, serta create/update gabungan
+dalam satu transaksi. Implementasi customer/profile telah digabungkan ke `main` bersama
+perubahan cinema/studio/seat dan booking/ticket.
 
-## Panduan tim
+Service cinema/studio/seat serta reservasi, pembatalan, expiry, dan kontrak status booking/ticket
+sudah tersedia melalui API Python. Modul movie/showtime, payment, dan reporting masih perlu
+dilengkapi pemilik domain. CLI saat ini menyediakan operasi **customer dan profile**.
 
-| Dokumen | Isi |
+- [Instalasi dan konfigurasi](#instalasi-dan-konfigurasi)
+- [Demo tanpa menyimpan data](#demo-tanpa-menyimpan-data)
+- [Contoh penggunaan](#contoh-penggunaan)
+- [Daftar seluruh action CLI](#daftar-seluruh-action-cli)
+- [Error dan pemecahan masalah](#error-dan-pemecahan-masalah)
+- [Pengujian](#pengujian)
+- [Struktur proyek dan panduan tim](#struktur-proyek-dan-panduan-tim)
+
+## Instalasi dan konfigurasi
+
+Siapkan Python **3.11 atau lebih baru** dan server PostgreSQL yang sudah berjalan.
+Jalankan semua perintah berikut dari root repository `system-ticketing-bioskop`.
+
+### 1. Ambil source code
+
+Untuk instalasi baru, clone branch `main` yang berisi hasil integrasi:
+
+```bash
+git clone --branch main https://github.com/Team-Cat-Croissant/system-ticketing-bioskop.git
+cd system-ticketing-bioskop
+```
+
+Jika repository sudah tersedia secara lokal, gunakan folder tersebut.
+
+### 2. Buat virtual environment dan instal dependency
+
+Linux/macOS:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+```
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+```
+
+Aktifkan kembali virtual environment setiap membuka terminal baru. Jika menggunakan
+`uv`, alternatifnya adalah `uv venv`, aktivasi venv, lalu `uv pip install -e '.[dev]'`.
+
+### 3. Atur koneksi PostgreSQL
+
+Jika belum memiliki `.env`, salin `.env.example` menjadi `.env`:
+
+```bash
+cp .env.example .env
+```
+
+Di PowerShell, gunakan `Copy-Item .env.example .env`. Jika `.env` sudah ada, edit file
+tersebut sesuai koneksi lokal. Contoh konfigurasi bawaan:
+
+```dotenv
+APP_NAME="Cinema Ticketing Management System"
+DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres
+```
+
+Sesuaikan user, password, host, port, dan nama database. Bila PostgreSQL memakai password,
+formatnya adalah `postgresql://USER:PASSWORD@HOST:PORT/DATABASE`.
+Database tujuan harus sudah tersedia; schema **`system_ticketing_bioskop`** dibuat oleh migration.
+
+Sebagai alternatif server PostgreSQL lokal, gunakan Compose dari repository:
+
+```bash
+docker compose up -d --wait
+```
+
+Lalu ubah `.env` menjadi `DATABASE_URL=postgresql://cinema:cinema@localhost:5433/cinema_ticketing`.
+Kredensial tersebut khusus lingkungan pengembangan Compose.
+
+### 4. Jalankan migration dan periksa koneksi
+
+```bash
+python -m scripts.migrate
+python -m cinema_ticketing --check-db
+python -m cinema_ticketing --help
+```
+
+Koneksi yang berhasil menampilkan `Koneksi PostgreSQL berhasil.`. `--check-db` hanya
+memeriksa koneksi; jalankan migration terlebih dahulu agar tabel tersedia.
+Migration dapat dijalankan ulang dan hanya menerapkan file yang belum tercatat.
+
+Seed bersifat opsional, berisi customer `demo`, cinema/studio, kursi, dan film contoh:
+
+```bash
+python -m scripts.seed
+```
+
+Lihat [panduan migration](docs/MIGRATIONS.md) untuk instalasi lama, adopsi Alembic,
+pemeriksaan schema, dan konfigurasi database tes.
+
+## Demo tanpa menyimpan data
+
+Setelah instalasi dan migration, jalankan:
+
+```bash
+python -m scripts.demo_customers
+```
+
+Demo menjalankan create/update customer dan profile, pencarian, aktif/nonaktif,
+penolakan profile ganda, serta penghapusan. Seluruh perubahan demo di-rollback saat
+selesai; nomor sequence PostgreSQL dapat tetap bertambah.
+
+## Contoh penggunaan
+
+Bentuk umum perintah:
+
+```text
+python -m cinema_ticketing <modul> <action> [argumen]
+```
+
+Perintah yang setara dapat dijalankan dengan `cinema-ticketing ...` atau
+`python src/cinema_ticketing/main.py ...`. Seluruh contoh berikut menggunakan
+`python -m cinema_ticketing` dan menyimpan perubahan ke database yang diatur di `.env`.
+
+### 1. Buat customer sekaligus profile
+
+```bash
+python -m cinema_ticketing customer create-with-profile \
+  --username yusep \
+  --email yusep@example.com \
+  --phone +6281234567890 \
+  --full-name "Yusep" \
+  --description "Proyek bioskop" \
+  --about "Mahasiswa PBO"
+```
+
+Di PowerShell, tulis perintah dalam satu baris atau gunakan backtick sebagai pengganti
+backslash untuk melanjutkan baris. Username dan email harus unik; gunakan nilai berbeda
+jika customer tersebut sudah pernah dibuat.
+
+Contoh hasil JSON; ID dan waktu mengikuti database masing-masing:
+
+```json
+{
+  "customer": {
+    "customer_id": 1,
+    "username": "yusep",
+    "email": "yusep@example.com",
+    "phone": "+6281234567890",
+    "created_at": "2026-10-26T10:00:00+07:00",
+    "is_active": true
+  },
+  "profile": {
+    "profile_id": 1,
+    "customer_id": 1,
+    "full_name": "Yusep",
+    "description": "Proyek bioskop",
+    "about": "Mahasiswa PBO",
+    "created_at": "2026-10-26T10:00:00+07:00"
+  }
+}
+```
+
+**Ganti `--customer-id 1` pada contoh berikut dengan `customer.customer_id` dari hasil create.**
+Semua operasi profile juga memakai **customer ID**, bukan profile ID.
+
+### 2. Lihat dan cari customer
+
+```bash
+python -m cinema_ticketing customer list --limit 20 --offset 0
+python -m cinema_ticketing customer get --customer-id 1
+python -m cinema_ticketing customer detail --customer-id 1
+python -m cinema_ticketing customer find-email --email yusep@example.com
+python -m cinema_ticketing customer search --query yus --active true --limit 20 --offset 0
+python -m cinema_ticketing profile get --customer-id 1
+```
+
+`get` mengembalikan customer; `detail` menyertakan profile atau `null` bila belum ada.
+`find-email` mencari email persis setelah normalisasi, sedangkan `search` mencari bagian
+username/email tanpa membedakan huruf besar/kecil. Karakter `%` dan `_` dicari secara literal.
+
+Filter pencarian `--active` menerima `true`, `false`, atau `all` (default). `list`
+mencakup customer aktif dan nonaktif. Default pagination: limit `100`, offset `0`;
+limit yang diizinkan `1–1000`. Hasil diurutkan berdasarkan customer ID.
+
+### 3. Ubah data
+
+**Update mengganti seluruh field input.** Saat update customer, `--phone` yang tidak
+diberikan mengosongkan nomor telepon. Saat update profile, field profile yang tidak
+diberikan dikosongkan menjadi `null`. Sertakan nilai yang ingin dipertahankan.
+
+Ubah customer saja; profile tetap dipertahankan:
+
+```bash
+python -m cinema_ticketing customer update \
+  --customer-id 1 --username yusep --email yusep@example.com --phone +6281234567890
+```
+
+Ubah profile saja:
+
+```bash
+python -m cinema_ticketing profile update \
+  --customer-id 1 --full-name "Yusep" --description "Proyek bioskop" --about "Profil diperbarui"
+```
+
+Ubah customer dan profile dalam satu transaksi:
+
+```bash
+python -m cinema_ticketing customer update-with-profile \
+  --customer-id 1 --username yusep --email yusep@example.com --phone +6281234567890 \
+  --full-name "Yusep" --description "Proyek bioskop" --about "Mahasiswa PBO"
+```
+
+Jika customer belum memiliki profile, `update-with-profile` membuatnya. Jika salah satu
+penulisan gagal, seluruh perubahan customer dan profile pada operasi tersebut di-rollback.
+
+### 4. Nonaktifkan atau aktifkan customer
+
+```bash
+python -m cinema_ticketing customer deactivate --customer-id 1
+python -m cinema_ticketing customer search --query yus --active false
+python -m cinema_ticketing customer activate --customer-id 1
+python -m cinema_ticketing customer set-active --customer-id 1 --active true
+```
+
+Penonaktifan mempertahankan data customer, profile, dan riwayat transaksi. Service booking
+menolak reservasi baru untuk customer nonaktif.
+
+### 5. Buat customer tanpa profile, lalu tambahkan profile
+
+Alur alternatif ini membuat customer baru yang berbeda dari contoh sebelumnya:
+
+```bash
+python -m cinema_ticketing customer create --username pelanggan_baru --email baru@example.com
+```
+
+Ambil `customer_id` langsung dari JSON hasil create. Contoh berikut mengasumsikan ID
+customer baru adalah `2`; sesuaikan dengan hasil sebenarnya:
+
+```bash
+python -m cinema_ticketing profile create --customer-id 2 --full-name "Pelanggan Baru"
+python -m cinema_ticketing profile get --customer-id 2
+```
+
+Satu customer hanya boleh memiliki satu profile. Jika sudah ada, gunakan `profile update`.
+
+### 6. Hapus profile atau customer
+
+```bash
+python -m cinema_ticketing profile delete --customer-id 2
+python -m cinema_ticketing customer delete --customer-id 2
+```
+
+`profile delete` hanya menghapus profile. `customer delete` menghapus customer beserta
+profile dalam satu transaksi. Customer yang memiliki riwayat booking tidak dapat dihapus;
+gunakan `deactivate` untuk menonaktifkannya sambil mempertahankan histori.
+
+## Daftar seluruh action CLI
+
+Tambahkan awalan `python -m cinema_ticketing` sebelum modul dan action pada tabel berikut.
+Notasi `[]` menunjukkan argumen opsional; tanda tersebut tidak diketik di terminal.
+
+| Modul dan action | Argumen |
 |---|---|
-| [Desain boilerplate](docs/ARCHITECTURE.md) | Layer, dependency, kontrak target, dan status kode yang sudah ada |
-| [Pembagian tugas](docs/TEAM_TASKS.md) | Ownership Yusep, Falih, Adam, Dimas serta checklist pekerjaan |
-| [Workflow Git](docs/GIT_WORKFLOW.md) | Branch, PR, review, dan koordinasi migration |
-| [Panduan pengembangan](docs/DEVELOPMENT.md) | Konvensi teknis dan batas transaksi |
-| [Migration lokal](docs/MIGRATIONS.md) | Koneksi PostgreSQL, schema, dan perintah migration |
-| [Log kontribusi](docs/CONTRIBUTION_LOG.md) | Tempat anggota mencatat bukti pekerjaannya sendiri |
+| `customer create` | `--username USER --email EMAIL [--phone PHONE]` |
+| `customer list` | `[--limit 100] [--offset 0]` |
+| `customer get` | `--customer-id ID` |
+| `customer detail` | `--customer-id ID` |
+| `customer find-email` | `--email EMAIL` |
+| `customer search` | `--query TEXT [--active all] [--limit 100] [--offset 0]` |
+| `customer update` | `--customer-id ID --username USER --email EMAIL [--phone PHONE]` |
+| `customer delete` | `--customer-id ID` |
+| `customer activate` | `--customer-id ID` |
+| `customer deactivate` | `--customer-id ID` |
+| `customer set-active` | `--customer-id ID --active true` (atau `false`) |
+| `customer create-with-profile` | Argumen `customer create`, ditambah field profile opsional |
+| `customer update-with-profile` | Argumen `customer update`, ditambah field profile opsional |
+| `profile create` | `--customer-id ID`, ditambah field profile opsional |
+| `profile get` | `--customer-id ID` |
+| `profile update` | `--customer-id ID`, ditambah field profile opsional |
+| `profile delete` | `--customer-id ID` |
 
-**Status:** repository adalah fondasi awal. Revisi desain/pembagian tugas tidak menambah
-implementasi fitur anggota, termasuk Yusep. Kode dan tes yang sudah tersedia sebelum revisi
-menjadi baseline untuk ditinjau dan dilanjutkan pemilik domain; bukan klaim seluruh fitur selesai.
+Field profile opsional: `--full-name TEXT`, `--description TEXT`, `--about TEXT`.
+Untuk bantuan setiap modul atau action:
+
+```bash
+python -m cinema_ticketing --help
+python -m cinema_ticketing customer --help
+python -m cinema_ticketing profile --help
+python -m cinema_ticketing customer update-with-profile --help
+python -m cinema_ticketing profile create --help
+```
+
+`--check-db` digunakan sendiri dan tidak digabungkan dengan action customer/profile.
+Hasil operasi berupa JSON; pencarian email yang tidak ditemukan menghasilkan `null`.
+
+## Error dan pemecahan masalah
+
+| Pesan/kondisi | Tindakan |
+|---|---|
+| `No module named cinema_ticketing` | Aktifkan venv, lalu jalankan `python -m pip install -e '.[dev]'` dari root repository |
+| `DATABASE_URL belum diatur` | Buat `.env` dan isi `DATABASE_URL`; jalankan perintah dari root repository |
+| `Operasi PostgreSQL gagal` | Periksa server, user/password, host/port, nama database, lalu jalankan migration |
+| Username/email sudah digunakan | Pakai nilai unik atau ubah customer yang sudah ada |
+| Pelanggan/profile tidak ditemukan | Periksa `customer_id` dari hasil create atau `customer list` |
+| Pelanggan sudah memiliki profile | Gunakan `profile update`, bukan `profile create` |
+| Customer memiliki riwayat booking | Gunakan `customer deactivate` sebagai pengganti delete |
+| Argumen wajib belum diberikan | Jalankan `<modul> <action> --help` untuk melihat argumen |
+
+Username wajib berisi 1–120 karakter. Email dinormalisasi ke lowercase dan dibatasi
+160 karakter setelah normalisasi. Telepon opsional menerima 8–15 digit dengan awalan `+`
+opsional. Nama lengkap/deskripsi profile maksimal 120 karakter dan about maksimal 200 karakter.
+
+Error ditulis ke stderr. Exit code `0` berarti sukses, `1` berarti error domain,
+konfigurasi, atau database, dan `2` berarti kesalahan argumen CLI.
+
+## Pengujian
+
+Pemeriksaan kode dan unit test:
+
+```bash
+ruff check .
+ruff format --check .
+pytest tests/unit -q
+```
+
+Untuk integration test, buat database terpisah dengan nama berakhiran `_test` dan
+sesuaikan koneksinya. Contoh Linux/macOS memakai PostgreSQL lokal:
+
+```bash
+createdb -h 127.0.0.1 -p 5432 -U postgres cinema_ticketing_test
+DATABASE_URL=postgresql://postgres@127.0.0.1:5432/cinema_ticketing_test python -m scripts.migrate
+TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/cinema_ticketing_test pytest -q
+```
+
+Jalankan `createdb` hanya jika database tes belum tersedia. Di PowerShell, atur variabel
+lingkungan memakai `$env:DATABASE_URL` atau `$env:TEST_DATABASE_URL` sebelum perintah terkait.
+Setelah migration database tes, kembalikan `DATABASE_URL` ke database aplikasi sebelum
+menjalankan `pytest` agar kedua variabel tetap menunjuk database yang berbeda.
+
+`TEST_DATABASE_URL` harus berbeda dari database aplikasi. Jika tidak diatur, integration
+test dilewati. Jika diatur, koneksi dan skema harus tersedia. Fixture memakai transaksi
+luar dan savepoint, kemudian rollback data tes. Nomor sequence dapat tetap bertambah.
+
+Validasi hasil integrasi customer/profile, cinema/studio/seat, dan booking/ticket:
+**265 tes lulus**, termasuk pengujian PostgreSQL serta pemesanan kursi bersamaan;
+lint dan format lolos. Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md)
+dan [panduan booking/ticket](docs/BOOKINGS.md).
+
+## Struktur proyek dan panduan tim
+
+```text
+src/cinema_ticketing/
+├── main.py                 # Entry point, konfigurasi, penanganan error
+├── cli/                    # Parser argumen, handler action, output JSON
+├── core/                   # Settings, exception, enum bersama
+├── database/               # Koneksi, transaksi, runner migration
+├── shared/                 # Kontrak repository, service baca, validator, batas input
+└── modules/
+    ├── customers/          # Customer dan Profile — Yusep
+    ├── cinemas/            # Cinema, Studio, Seat — Falih
+    ├── movies/             # Movie, Showtime — Falih
+    ├── bookings/           # Booking, Ticket — Adam
+    ├── payments/           # Payment — Dimas
+    └── reports/            # Laporan — Dimas
+migrations/                 # Migration SQL berurutan
+scripts/                    # Migration, seed, dan demo customer/profile
+sql/                        # Referensi query SQL laporan
+tests/                      # Unit dan integration test PostgreSQL
+docs/                       # Desain, ERD, kontrak, dan panduan tim
+```
+
+Alur aplikasi: **CLI → Service → Repository → psycopg → PostgreSQL**.
+Service menjalankan validasi dan menguasai transaksi. Repository menerima koneksi yang
+sama dan menjalankan SQL parameterized. Model berupa dataclass dengan alias baca `.id`.
+Nama field/PK/FK mengikuti [ERD final](docs/ERD_Final_Sistem_Ticketing_Bioskop.drawio).
+
+Setiap perubahan skema memakai migration SQL baru dengan pola `NNNN_deskripsi.sql`.
+Runner mencatat checksum dan menerapkan migration secara atomik. File yang sudah
+diterapkan tidak boleh diedit; SQL fitur berada di `modules/*/repository.py`.
 
 | Anggota | Domain utama | Branch fitur |
 |---|---|---|
 | Yusep | Core, database, shared, customer/profile; koordinator integrasi | `feature/customer-management` |
 | Falih | Cinema, studio, seat, movie, showtime | `feature/cinema-showtime` |
 | Adam | Booking, ticket, reservasi/cancel/expiry | `feature/booking-ticket` |
-| Dimas | Payment, reports, SQL domain pembayaran/laporan | `feature/payment-reporting` |
+| Dimas | Payment, reports, SQL pembayaran/laporan | `feature/payment-reporting` |
 
-## Menjalankan proyek
+| Dokumen | Isi |
+|---|---|
+| [Customer & Profile](docs/CUSTOMERS.md) | API Python, kontrak operasi, transaksi, tes, batas integrasi |
+| [Desain arsitektur](docs/ARCHITECTURE.md) | Lapisan aplikasi, dependency, dan status baseline |
+| [Pembagian tugas](docs/TEAM_TASKS.md) | Ownership dan checklist pekerjaan anggota |
+| [Workflow Git](docs/GIT_WORKFLOW.md) | Branch, PR, review, koordinasi migration |
+| [Panduan pengembangan](docs/DEVELOPMENT.md) | Konvensi teknis dan batas transaksi |
+| [Migration lokal](docs/MIGRATIONS.md) | Konfigurasi, migration, instalasi lama, pemeriksaan schema |
+| [Log kontribusi](docs/CONTRIBUTION_LOG.md) | Bukti perubahan, commit, pengujian, dan review |
+| [Brief proyek](docs/Cinema%20Ticketing%20Management%20System.md) | Target akhir akademik seluruh tim |
 
-Jalankan dari direktori repository `system-ticketing-bioskop`.
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[dev]'
-cp .env.example .env
-python -m scripts.migrate
-python -m scripts.seed
-cinema-ticketing --check-db
-cinema-ticketing --help
-```
-
-Windows: aktifkan venv menggunakan `.venv\Scripts\activate`. Jika memakai `uv`, buat venv
-dengan `uv venv`, lalu instal menggunakan `uv pip install -e '.[dev]'`.
-
-Default `.env.example` memakai PostgreSQL lokal pada `127.0.0.1:5432`, database
-`postgres`, user `postgres`, tanpa password. Schema aplikasi wajib **`system_ticketing_bioskop`**.
-Migration membuat schema jika belum ada. Semua koneksi aplikasi mengatur `search_path`
-ke schema tersebut tanpa fallback ke `public`.
-
-Compose tetap tersedia sebagai alternatif: jalankan `docker compose up -d --wait`, lalu
-atur `DATABASE_URL=postgresql://cinema:cinema@localhost:5433/cinema_ticketing`.
-Schema aplikasi tetap sama. Kredensial Compose khusus pengembangan lokal.
-
-Lihat [panduan migrasi dan pemeriksaan ERD](docs/MIGRATIONS.md) untuk langkah lengkap.
-
-`cinema-ticketing` tanpa argumen menampilkan bantuan dan tidak memerlukan database.
-`--check-db` memeriksa koneksi PostgreSQL, bukan kelengkapan skema. Aplikasi tidak membuat
-tabel saat startup. Fitur domain dipanggil melalui service Python oleh anggota tim.
-
-## Struktur dan pembagian tugas
-
-```text
-src/cinema_ticketing/
-├── main.py                 # Entry point CLI dan pemeriksaan koneksi
-├── core/                   # Yusep: settings, exception, enum
-├── database/               # Yusep: koneksi, transaksi, migration
-├── shared/                 # Yusep: kontrak dan helper bersama
-└── modules/
-    ├── customers/          # Yusep: Customer dan Profile
-    ├── cinemas/            # Falih: Cinema, Studio, Seat
-    ├── movies/             # Falih: Movie, Showtime
-    ├── bookings/           # Adam: Booking, Ticket
-    ├── payments/           # Dimas: Payment
-    └── reports/            # Dimas: query laporan, tanpa tabel baru
-migrations/                 # SQL CREATE TABLE, constraint, index, trigger
-sql/                        # Contoh query JOIN/agregasi untuk dokumentasi SBD
-scripts/                    # Migrasi, seed, inisialisasi database tes
-tests/unit/                 # Validasi dan konfigurasi
-tests/integration/          # Transaksi, constraint, migrasi PostgreSQL
-docs/                       # Brief dan panduan kontribusi
-```
-
-Alur: **Service → Repository → psycopg → PostgreSQL**.
-Setiap modul domain memiliki `models.py`, `repository.py`, dan `service.py`.
-
-## Di mana query SQL terlihat?
-
-- `modules/*/repository.py`: SQL `SELECT`, pagination, dan contoh `INSERT ... RETURNING`.
-- `migrations/0001_initial_schema.sql`: definisi sepuluh tabel, PK, FK, UNIQUE, CHECK, index.
-- `migrations/0002_ticket_studio_guard.sql`: function PL/pgSQL dan trigger validasi studio.
-- `migrations/0003_pin_trigger_search_path.sql`: schema tetap untuk pemanggilan trigger.
-- `migrations/0004_align_final_erd.sql`: penyelarasan kolom dan aturan ERD final pengguna.
-- `docs/ERD_Final_Sistem_Ticketing_Bioskop.drawio`: acuan ERD asli.
-- `scripts/seed.py`: SQL pengisian data demo, termasuk `ON CONFLICT`.
-- `sql/reports.sql`: contoh query JOIN dan agregasi.
-- `tests/integration/`: contoh SQL untuk pengujian database.
-
-Contoh query parameterized di repository:
-
-```python
-connection.execute(
-    """
-    INSERT INTO customers (username, email, phone)
-    VALUES (%s, %s, %s)
-    RETURNING customer_id, username, email, phone, created_at
-    """,
-    (username, email, phone),
-)
-```
-
-Placeholder `%s` dan parameter dikirim terpisah. Jangan interpolasikan nilai input dengan
-f-string atau operator `%`. Relasi ditelusuri menggunakan JOIN eksplisit; dataclass tidak
-memiliki lazy loading, session tracking, atau operasi database otomatis.
-Lihat [parameter query psycopg](https://www.psycopg.org/psycopg3/docs/basic/params.html).
-
-## Cakupan baseline
-
-Fondasi yang telah tersedia sebelum revisi desain:
-
-- Sepuluh dataclass dan skema SQL dengan timestamp, `NUMERIC(12,2)` untuk uang,
-  foreign key, unique, check constraint, serta status yang dibatasi CHECK.
-- Partial unique index untuk satu tiket aktif per kursi/jadwal (`RESERVED` atau `ISSUED`).
-- Trigger validasi studio kursi/jadwal, satu jadwal per booking, serta perlindungan histori.
-- Constraint jadwal tidak bentrok dan satu payment SUCCESS per booking.
-- `Database.transaction()`: satu koneksi bersama untuk semua repository dalam satu operasi,
-  commit saat sukses, rollback saat exception, lalu koneksi ditutup.
-- Repository abstrak dan helper eksekusi SQL; seluruh query ditulis literal per fitur.
-- Contoh tambah dan daftar pelanggan melalui `CustomerService`, normalisasi email/telepon,
-  dan penanganan email/username duplikat.
-- Seed idempotent, migration SQL berurutan dengan checksum, tes dasar, dan GitHub Actions CI.
-
-Belum diimplementasikan: CRUD lengkap seluruh modul, edit/nonaktifkan pelanggan dan
-CRUD profil, pengelolaan jadwal pada service, pemilihan kursi, lifecycle booking dan expiry,
-checkout, simulasi pembayaran, riwayat tiket, laporan, serta seluruh skenario bisnis brief.
-Service selain customer baru menyediakan list/get. `is_active` menjadi fondasi soft delete;
-filter dan aturan penonaktifan perlu diselesaikan per modul.
-
-Expiry harus mengubah status booking **dan tiket** secara atomik agar kursi dapat dipesan
-ulang. Pembayaran juga harus memperbarui payment, booking, dan seluruh tiket dalam satu
-transaksi. Query UPDATE nantinya harus menyertakan `updated_at = NOW()`.
-
-## Contoh pemakaian baseline
-
-```python
-from cinema_ticketing.core.config import Settings
-from cinema_ticketing.database.connection import Database
-from cinema_ticketing.modules.customers.service import CustomerService
-
-service = CustomerService(Database(Settings.from_env()))
-customer = service.create("pelanggan_contoh", "contoh@example.com")
-print(customer)
-print(service.list(limit=20))
-```
-
-Jalankan dari root repository setelah menyiapkan `.env` dan menerapkan migrasi. Email dan username
-pelanggan harus unik; gunakan nilai lain ketika mencoba membuat pelanggan berikutnya.
-Service fitur lainnya masih menjadi fondasi untuk dilengkapi tim. Status per domain dan
-batas pekerjaan terdapat di [ARCHITECTURE.md](docs/ARCHITECTURE.md); seluruh tugas target
-anggota terdapat di [TEAM_TASKS.md](docs/TEAM_TASKS.md).
-
-## Pengujian
-
-```bash
-ruff check .
-ruff format --check .
-pytest tests/unit
-createdb -h 127.0.0.1 -p 5432 -U postgres cinema_ticketing_test
-DATABASE_URL=postgresql://postgres@127.0.0.1:5432/cinema_ticketing_test python -m scripts.migrate
-TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/cinema_ticketing_test pytest
-```
-
-Integration test dilewati jika `TEST_DATABASE_URL` tidak tersedia. Jika diatur, database
-harus sudah dimigrasikan; kegagalan koneksi atau skema membuat tes gagal. Gunakan database
-terpisah dengan nama berakhiran `_test`. Fixture membungkus tes dengan transaksi luar dan
-savepoint, lalu rollback.
-
-## Migrasi SQL
-
-```bash
-# Tambahkan file berikutnya, misalnya migrations/0005_add_movie_language.sql.
-python -m scripts.migrate
-# Menjalankan ulang tidak mengulang migration yang sudah tercatat.
-python -m scripts.migrate
-```
-
-Gunakan pola `NNNN_deskripsi.sql`, satu nomor unik per file. Runner mencatat filename dan
-checksum dalam `system_ticketing_bioskop.schema_migrations`, mengunci proses migrasi dengan advisory lock, dan
-menerapkan migration baru dalam satu transaksi. Kegagalan membatalkan seluruh batch.
-File berisi DDL/DML biasa; jangan menambahkan BEGIN/COMMIT atau statement yang wajib
-berjalan di luar transaksi, misalnya CREATE INDEX CONCURRENTLY.
-
-Jangan mengubah file yang sudah diterapkan. Perubahan skema selanjutnya harus berupa
-file SQL baru. Runner ini mendukung migrasi maju; pembalikan perubahan dibuat melalui
-migration SQL baru yang ditinjau tim.
-
-Jika tabel versi boilerplate Alembic sudah berada dalam schema tujuan, jalankan:
-
-```bash
-python -m pip install -e '.[dev]'
-python -m scripts.migrate --adopt-alembic
-```
-
-Opsi tersebut mengenali revisi lama `0001`/`0002`, mencatat SQL padanannya, dan hanya
-menjalankan migration yang belum ada. Tabel dan data dalam schema tujuan dipertahankan.
-Tabel yang masih berada di `public` tidak otomatis dipindahkan; lihat panduan migrasi. URI lama
-`postgresql+psycopg://` masih diterima untuk kompatibilitas; contoh baru memakai
-`postgresql://`. SQLAlchemy dan Alembic tidak lagi menjadi dependency atau dipakai aplikasi.
-
-Gunakan feature branch milik anggota dan PR ke `develop`; `main` menyimpan versi stabil.
-Ikuti [workflow Git](docs/GIT_WORKFLOW.md) untuk review, proteksi branch, dan kondisi awal
-remote. [Brief proyek](docs/Cinema%20Ticketing%20Management%20System.md) berisi target akhir
-akademik, bukan daftar implementasi yang dinyatakan selesai.
+Gunakan feature branch dan ajukan PR ke `develop` sesuai workflow tim. `main` menyimpan
+hasil integrasi stabil; penggabungan branch tidak menandakan seluruh fitur tim telah selesai.

@@ -2,7 +2,9 @@ from typing import Generic
 
 from cinema_ticketing.core.exceptions import NotFoundError
 from cinema_ticketing.database.connection import Database
+from cinema_ticketing.shared.limits import DEFAULT_PAGE_SIZE
 from cinema_ticketing.shared.repository import ModelT, SQLRepository
+from cinema_ticketing.shared.validators import validate_pagination
 
 
 class ReadService(Generic[ModelT]):
@@ -13,7 +15,8 @@ class ReadService(Generic[ModelT]):
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def list(self, *, limit: int = 100, offset: int = 0) -> list[ModelT]:
+    def list(self, *, limit: int = DEFAULT_PAGE_SIZE, offset: int = 0) -> list[ModelT]:
+        validate_pagination(limit, offset)
         with self._database.transaction() as connection:
             return self.repository_type(connection).list(limit=limit, offset=offset)
 

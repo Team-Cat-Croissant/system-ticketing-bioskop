@@ -10,16 +10,26 @@ Revisi desain ini tidak menambah operasi bisnis, query fitur, migration, trigger
 atau script demonstrasi milik anggota. Implementasi yang sudah ada berasal dari baseline
 sebelumnya. [Pembagian tugas](TEAM_TASKS.md) adalah backlog anggota, bukan klaim fitur selesai.
 
+Pembaruan setelah revisi desain: implementasi lokal domain customer/profile milik Yusep
+telah tersedia, termasuk CRUD, detail JOIN, pencarian, aktif/nonaktif, dan transaksi
+gabungan serta argumen CLI. Lihat [CUSTOMERS.md](CUSTOMERS.md) untuk kontrak, demo, hasil 169 tes, dan pekerjaan
+integrasi yang tersisa. Tabel baseline di bawah tetap mencatat kondisi sebelum implementasi
+tersebut; perubahan customer/profile masih menunggu PR dan review tim.
+
 ## Alur pemanggilan
 
 **Script Python atau Pytest → Service → Repository → psycopg → PostgreSQL**
 
 | Bagian | Tanggung jawab | Batas |
 |---|---|---|
-| `main.py` | Bantuan CLI dan pemeriksaan koneksi | Bukan pengelola seluruh operasi bisnis |
+| `main.py` | Entry point, konfigurasi, eksekusi handler, pemeriksaan koneksi, dan error | Tidak mendaftarkan setiap action atau menjalankan aturan bisnis |
+| `cli/parser.py` | Definisi action beserta handler, argumen bersama, validasi sintaks | Tidak membuka koneksi database |
+| `cli/commands.py` | Handler kecil yang meneruskan input CLI ke service | Aturan bisnis tetap di service; SQL tetap di repository |
+| `cli/output.py` | Serialisasi dataclass/datetime dan output JSON | Tidak mengubah data domain |
 | `core/` | Settings, exception domain, dan enum bersama | Tidak mengandung SQL fitur |
 | `database/` | Koneksi, batas transaksi, kontrak identitas record, runner migration | Tidak mengatur lifecycle booking/payment |
 | `shared/` | Repository ABC, helper eksekusi query, service baca, validator bersama | Tidak membangun query otomatis atau menjalankan commit dari repository |
+| `shared/limits.py`, `modules/customers/limits.py` | Batas input umum serta ukuran field domain customer/profile | Konstanta Python mengikuti skema; perubahan DDL tetap melalui migration |
 | `modules/*/models.py` | Dataclass hasil query, enum status, alias identitas `.id` | Tidak mengakses database; relasi dibaca dengan JOIN eksplisit |
 | `modules/*/repository.py` | SQL parameterized dan pembacaan/penulisan data domain | Menerima koneksi dari service; tidak membuka transaksi terpisah |
 | `modules/*/service.py` | Validasi, kalkulasi, transisi status, orchestration operasi domain | Pemilik domain melengkapi aturan bisnisnya |
@@ -33,6 +43,7 @@ sebelumnya. [Pembagian tugas](TEAM_TASKS.md) adalah backlog anggota, bukan klaim
 ```text
 src/cinema_ticketing/
 ├── main.py                  # fondasi; koordinasi Yusep
+├── cli/                     # Yusep: parser, handler, output terminal
 ├── core/                    # Yusep
 ├── database/                # Yusep
 ├── shared/                  # Yusep; kontrak disepakati semua anggota
