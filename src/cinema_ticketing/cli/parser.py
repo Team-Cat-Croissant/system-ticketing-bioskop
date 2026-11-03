@@ -8,6 +8,12 @@ from datetime import datetime
 from cinema_ticketing.cli import commands
 from cinema_ticketing.cli.commands import CommandHandler
 from cinema_ticketing.core.exceptions import ValidationError
+from cinema_ticketing.modules.bookings.validators import (
+    DEFAULT_EXPIRATION_MINUTES,
+    MAX_SEATS_PER_BOOKING,
+    validate_booking_code,
+    validate_expiration_minutes,
+)
 from cinema_ticketing.modules.customers.limits import (
     PROFILE_ABOUT_MAX_LENGTH,
     PROFILE_DESCRIPTION_MAX_LENGTH,
@@ -65,6 +71,25 @@ def _movie_id(value: str) -> int:
 
 def _showtime_id(value: str) -> int:
     return _integer_argument(value, validate_id)
+
+
+def _booking_id(value: str) -> int:
+    return _integer_argument(value, validate_id)
+
+
+def _ticket_id(value: str) -> int:
+    return _integer_argument(value, validate_id)
+
+
+def _expiration_minutes(value: str) -> int:
+    return _integer_argument(value, validate_expiration_minutes)
+
+
+def _booking_code(value: str) -> str:
+    try:
+        return validate_booking_code(value)
+    except ValidationError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
 def _limit(value: str) -> int:
@@ -257,7 +282,115 @@ def _add_showtime_filter_fields(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--studio-id", type=_studio_id, help="Filter berdasarkan ID studio")
 
 
+def _add_booking_id(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--booking-id", type=_booking_id, required=True)
+
+
+def _add_ticket_id(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--ticket-id", type=_ticket_id, required=True)
+
+
+def _add_booking_create_fields(parser: argparse.ArgumentParser) -> None:
+    _add_customer_id(parser)
+    _add_showtime_id(parser)
+    parser.add_argument(
+        "--seat-ids",
+        type=_seat_id,
+        nargs="+",
+        required=True,
+        help=f"ID kursi dipisahkan spasi; maksimal {MAX_SEATS_PER_BOOKING} kursi unik",
+    )
+    parser.add_argument(
+        "--expires-in-minutes",
+        type=_expiration_minutes,
+        default=DEFAULT_EXPIRATION_MINUTES,
+        help="Durasi reservasi 1–60 menit (default: 15)",
+    )
+    parser.add_argument(
+        "--booking-code", type=_booking_code, help="Opsional; otomatis jika diabaikan"
+    )
+
+
+def _add_booking_customer_filter(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--customer-id", type=_customer_id, help="Filter riwayat pelanggan")
+
+
+def _add_booking_code(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--booking-code", type=_booking_code, required=True)
+
+
+def _add_batch_limit(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--limit", type=_limit, default=DEFAULT_PAGE_SIZE)
+
+
 # ---------------- ACTIONS ----------------
+
+BOOKING_ACTIONS = (
+    Action(
+        "create",
+        "Reservasi satu atau beberapa kursi",
+        commands.create_booking,
+        (_add_booking_create_fields,),
+    ),
+    Action(
+        "list",
+        "Daftar booking atau riwayat pelanggan",
+        commands.list_bookings,
+        (_add_pagination, _add_booking_customer_filter),
+    ),
+    Action("get", "Ambil booking berdasarkan ID", commands.get_booking, (_add_booking_id,)),
+    Action(
+        "detail", "Ambil booking beserta tiket", commands.get_booking_detail, (_add_booking_id,)
+    ),
+    Action(
+        "find-code",
+        "Cari booking beserta tiket berdasarkan kode",
+        commands.find_booking_by_code,
+        (_add_booking_code,),
+    ),
+    Action(
+        "cancel",
+        "Batalkan reservasi dan bebaskan kursi",
+        commands.cancel_booking,
+        (_add_booking_id,),
+    ),
+    Action(
+        "expire",
+        "Akhiri reservasi yang sudah kedaluwarsa",
+        commands.expire_booking,
+        (_add_booking_id,),
+    ),
+    Action(
+        "expire-stale",
+        "Bersihkan reservasi kedaluwarsa secara batch",
+        commands.expire_stale_bookings,
+        (_add_batch_limit,),
+    ),
+    Action(
+        "validate-payable",
+        "Periksa kelayakan pembayaran tanpa mengubah status",
+        commands.validate_booking_payable,
+        (_add_booking_id,),
+    ),
+)
+
+TICKET_ACTIONS = (
+    Action("get", "Ambil tiket berdasarkan ID", commands.get_ticket, (_add_ticket_id,)),
+    Action("list", "Daftar tiket seluruh status", commands.list_tickets, (_add_pagination,)),
+    Action(
+        "list-by-booking",
+        "Daftar tiket pada booking",
+        commands.list_tickets_by_booking,
+        (_add_booking_id,),
+    ),
+    Action(
+        "list-by-showtime",
+        "Daftar tiket pada jadwal seluruh status",
+        commands.list_tickets_by_showtime,
+        (_add_showtime_id,),
+    ),
+)
+
 
 CUSTOMER_ACTIONS = (
     Action("create", "Buat customer", commands.create_customer, (_add_customer_fields,)),
@@ -503,6 +636,8 @@ def build_parser() -> argparse.ArgumentParser:
     seat = modules.add_parser("seat", help="Kelola kursi fisik studio")
     movie = modules.add_parser("movie", help="Kelola katalog film")
     showtime = modules.add_parser("showtime", help="Kelola jadwal tayang dan ketersediaan")
+    booking = modules.add_parser("booking", help="Kelola reservasi dan riwayat pemesanan")
+    ticket = modules.add_parser("ticket", help="Lihat tiket berdasarkan booking atau jadwal")
 
     _register_actions(customer, CUSTOMER_ACTIONS)
     _register_actions(profile, PROFILE_ACTIONS)
@@ -511,5 +646,7 @@ def build_parser() -> argparse.ArgumentParser:
     _register_actions(seat, SEAT_ACTIONS)
     _register_actions(movie, MOVIE_ACTIONS)
     _register_actions(showtime, SHOWTIME_ACTIONS)
+    _register_actions(booking, BOOKING_ACTIONS)
+    _register_actions(ticket, TICKET_ACTIONS)
 
     return parser
