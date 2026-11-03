@@ -24,10 +24,7 @@ def apply_migrations(
     }
     executed = []
     with database.transaction() as connection:
-        # Serialisasi dua proses migrasi; lock dilepas otomatis setelah commit/rollback.
         connection.execute("SELECT pg_advisory_xact_lock(72418391)")
-        # Nama schema wajib untuk seluruh instalasi aplikasi. search_path koneksi
-        # sudah diarahkan ke schema ini oleh Database.transaction().
         connection.execute("CREATE SCHEMA IF NOT EXISTS system_ticketing_bioskop")
         connection.execute("""
             CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -75,7 +72,6 @@ def apply_migrations(
                         f"Migration {path.name} sudah diterapkan dan tidak boleh diubah."
                     )
                 continue
-            # Satu file dapat berisi beberapa statement atau function PL/pgSQL.
             connection.execute(scripts[path.name], prepare=False)
             connection.execute(
                 "INSERT INTO schema_migrations (filename, checksum) VALUES (%s, %s)",
