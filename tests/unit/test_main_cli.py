@@ -1,9 +1,12 @@
 """Parser dan penanganan error CLI tanpa mengakses PostgreSQL."""
 
+from decimal import Decimal
+
 import pytest
 from psycopg import OperationalError
 
 from cinema_ticketing import main as cli
+from cinema_ticketing.cli.output import print_json
 from cinema_ticketing.core.exceptions import ConfigurationError
 
 
@@ -18,7 +21,8 @@ def forbid_configuration(monkeypatch):
 def test_no_arguments_prints_help_without_database(forbid_configuration, capsys):
     assert cli.main([]) == 0
     output = capsys.readouterr()
-    assert "customer" in output.out and "profile" in output.out
+    for module_name in ("customer", "profile", "cinema", "studio", "seat", "movie", "showtime"):
+        assert module_name in output.out
     assert output.err == ""
 
 
@@ -28,8 +32,18 @@ def test_no_arguments_prints_help_without_database(forbid_configuration, capsys)
         ["--help"],
         ["customer", "--help"],
         ["profile", "--help"],
+        ["cinema", "--help"],
+        ["studio", "--help"],
+        ["seat", "--help"],
+        ["movie", "--help"],
+        ["showtime", "--help"],
         ["customer", "create-with-profile", "--help"],
         ["profile", "update", "--help"],
+        ["cinema", "create", "--help"],
+        ["studio", "layout", "--help"],
+        ["seat", "generate", "--help"],
+        ["movie", "create", "--help"],
+        ["showtime", "availability", "--help"],
     ],
 )
 def test_help_needs_no_database(forbid_configuration, capsys, arguments):
@@ -44,6 +58,11 @@ def test_help_needs_no_database(forbid_configuration, capsys, arguments):
     [
         ["customer"],
         ["profile"],
+        ["cinema"],
+        ["studio"],
+        ["seat"],
+        ["movie"],
+        ["showtime"],
         ["unknown"],
         ["customer", "create", "--username", "user"],
         ["customer", "get", "--customer-id", "0"],
@@ -59,6 +78,35 @@ def test_help_needs_no_database(forbid_configuration, capsys, arguments):
         ["customer", "set-active", "--customer-id", "1"],
         ["customer", "delete", "--customer-id", "1", "--username", "unused"],
         ["--check-db", "customer", "list"],
+        ["cinema", "get", "--cinema-id", "0"],
+        ["studio", "create", "--cinema-id", "1"],
+        ["seat", "create", "--studio-id", "1", "--seat-row", "A"],
+        ["movie", "create", "--title", "Film", "--duration-minutes", "0"],
+        ["movie", "create", "--title", "Film", "--duration-minutes", "-10"],
+        [
+            "showtime",
+            "create",
+            "--movie-id",
+            "1",
+            "--studio-id",
+            "1",
+            "--starts-at",
+            "invalid",
+            "--base-price",
+            "50000",
+        ],
+        [
+            "showtime",
+            "create",
+            "--movie-id",
+            "1",
+            "--studio-id",
+            "1",
+            "--starts-at",
+            "2026-12-01T10:00:00Z",
+            "--base-price",
+            "-100",
+        ],
     ],
 )
 def test_invalid_arguments_rejected_before_configuration(forbid_configuration, capsys, arguments):
@@ -94,3 +142,10 @@ def test_database_error_does_not_print_connection_secrets(monkeypatch, capsys):
     assert output.out == ""
     assert "PostgreSQL gagal" in output.err
     assert "sensitive" not in output.err
+
+
+def test_print_json_serializes_decimal(capsys):
+    data = {"price": Decimal("50000.00"), "active": True}
+    print_json(data)
+    out = capsys.readouterr().out
+    assert '"50000.00"' in out

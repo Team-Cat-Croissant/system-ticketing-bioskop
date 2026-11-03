@@ -56,13 +56,13 @@ tanpa mengubah migration lama atau mengimplementasikan domain anggota lain.
 
 ## Falih — Cinema, Movie & Showtime Management
 
-- [ ] Melengkapi CRUD cinema, studio, seat, movie, dan showtime.
-- [ ] Mengelola posisi/kelas kursi dan menghasilkan data denah studio.
-- [ ] Menetapkan harga dasar tiket, durasi film, dan status jadwal.
-- [ ] Menulis validasi bentrok jadwal serta penanganan error constraint dari database.
-- [ ] Menyediakan query ketersediaan kursi per jadwal; status tiket dibaca dari domain Adam.
-- [ ] Menyediakan data film, studio, jadwal, kursi, dan harga yang dibutuhkan reservasi.
-- [ ] Menulis unit test dan integration test terkait jadwal, kursi, serta constraint domain.
+- [x] Melengkapi CRUD cinema, studio, seat, movie, dan showtime.
+- [x] Mengelola posisi/kelas kursi dan menghasilkan data denah studio.
+- [x] Menetapkan harga dasar tiket, durasi film, dan status jadwal.
+- [x] Menulis validasi bentrok jadwal serta penanganan error constraint dari database.
+- [x] Menyediakan query ketersediaan kursi per jadwal; status tiket dibaca dari domain Adam.
+- [x] Menyediakan data film, studio, jadwal, kursi, dan harga yang dibutuhkan reservasi.
+- [x] Menulis unit test dan integration test terkait jadwal, kursi, serta constraint domain.
 
 **Deliverables:** cinema/movie/showtime services, repository dengan SQL eksplisit,
 validasi bisnis, tes domain, dan catatan kontribusi Falih.

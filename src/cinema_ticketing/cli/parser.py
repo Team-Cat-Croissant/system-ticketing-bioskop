@@ -3,6 +3,7 @@
 import argparse
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from cinema_ticketing.cli import commands
 from cinema_ticketing.cli.commands import CommandHandler
@@ -13,6 +14,10 @@ from cinema_ticketing.modules.customers.limits import (
     PROFILE_FULL_NAME_MAX_LENGTH,
 )
 from cinema_ticketing.modules.customers.validators import validate_id
+from cinema_ticketing.modules.movies.validators import (
+    validate_base_price,
+    validate_duration_minutes,
+)
 from cinema_ticketing.shared.limits import DEFAULT_PAGE_SIZE
 from cinema_ticketing.shared.validators import validate_limit, validate_offset
 
@@ -42,6 +47,26 @@ def _customer_id(value: str) -> int:
     return _integer_argument(value, validate_id)
 
 
+def _cinema_id(value: str) -> int:
+    return _integer_argument(value, validate_id)
+
+
+def _studio_id(value: str) -> int:
+    return _integer_argument(value, validate_id)
+
+
+def _seat_id(value: str) -> int:
+    return _integer_argument(value, validate_id)
+
+
+def _movie_id(value: str) -> int:
+    return _integer_argument(value, validate_id)
+
+
+def _showtime_id(value: str) -> int:
+    return _integer_argument(value, validate_id)
+
+
 def _limit(value: str) -> int:
     return _integer_argument(value, validate_limit)
 
@@ -50,8 +75,53 @@ def _offset(value: str) -> int:
     return _integer_argument(value, validate_offset)
 
 
+def _duration_arg(value: str) -> int:
+    return _integer_argument(value, validate_duration_minutes)
+
+
+def _price_arg(value: str) -> str:
+    try:
+        validate_base_price(value)
+    except ValidationError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+    return value
+
+
+def _iso_datetime(value: str) -> str:
+    try:
+        dt = datetime.fromisoformat(value)
+        if dt.tzinfo is None:
+            raise ValidationError("Waktu harus menyertakan timezone (misal: +07:00 atau Z).")
+    except Exception as exc:
+        raise argparse.ArgumentTypeError(f"Format datetime tidak valid: {exc}") from exc
+    return value
+
+
+# ---------------- ARGUMENT GROUPS ----------------
+
+
 def _add_customer_id(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--customer-id", type=_customer_id, required=True)
+
+
+def _add_cinema_id(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--cinema-id", type=_cinema_id, required=True)
+
+
+def _add_studio_id(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--studio-id", type=_studio_id, required=True)
+
+
+def _add_seat_id(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--seat-id", type=_seat_id, required=True)
+
+
+def _add_movie_id(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--movie-id", type=_movie_id, required=True)
+
+
+def _add_showtime_id(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--showtime-id", type=_showtime_id, required=True)
 
 
 def _add_email(parser: argparse.ArgumentParser) -> None:
@@ -93,6 +163,101 @@ def _add_search_fields(parser: argparse.ArgumentParser) -> None:
 def _add_active_status(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--active", choices=("true", "false"), required=True)
 
+
+# Cinema argument groups
+def _add_cinema_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--name", required=True, help="Nama cabang bioskop")
+    parser.add_argument("--address", required=True, help="Alamat cabang bioskop")
+    parser.add_argument("--city", help="Kota lokasi bioskop")
+
+
+def _add_cinema_update_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--name", help="Nama baru cabang bioskop")
+    parser.add_argument("--address", help="Alamat baru cabang bioskop")
+    parser.add_argument("--city", help="Kota baru cabang bioskop")
+
+
+def _add_cinema_filter(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--city", help="Filter berdasarkan kota")
+
+
+# Studio argument groups
+def _add_studio_create_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--cinema-id", type=_cinema_id, required=True, help="ID bioskop")
+    parser.add_argument("--studio-name", required=True, help="Nama studio (e.g. Studio 1)")
+    parser.add_argument("--studio-type", default="REGULAR", help="Tipe studio (REGULAR, VIP, IMAX)")
+
+
+def _add_studio_update_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--studio-name", help="Nama baru studio")
+    parser.add_argument("--studio-type", help="Tipe baru studio")
+
+
+def _add_active_filter(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--active", choices=("true", "all"), default="true")
+
+
+# Seat argument groups
+def _add_seat_create_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--studio-id", type=_studio_id, required=True, help="ID studio")
+    parser.add_argument("--seat-row", required=True, help="Baris kursi (A, B, C, ...)")
+    parser.add_argument("--seat-number", type=int, required=True, help="Nomor kursi (1, 2, ...)")
+    parser.add_argument("--seat-class", default="REGULAR", help="Kelas kursi")
+
+
+def _add_seat_generate_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--studio-id", type=_studio_id, required=True, help="ID studio")
+    parser.add_argument("--rows", required=True, help="Baris kursi (misal: A-D atau A,B,C,D)")
+    parser.add_argument("--seats-per-row", type=int, required=True, help="Jumlah kursi per baris")
+    parser.add_argument("--seat-class", default="REGULAR", help="Kelas kursi")
+
+
+# Movie argument groups
+def _add_movie_create_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--title", required=True, help="Judul film")
+    parser.add_argument(
+        "--duration-minutes", type=_duration_arg, required=True, help="Durasi dalam menit"
+    )
+    parser.add_argument("--genre", help="Genre film")
+    parser.add_argument("--age-rating", default="SU", help="Rating usia (SU, 13+, 17+, 21+)")
+
+
+def _add_movie_update_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--title", help="Judul baru film")
+    parser.add_argument("--duration-minutes", type=_duration_arg, help="Durasi baru film")
+    parser.add_argument("--genre", help="Genre baru film")
+    parser.add_argument("--age-rating", help="Rating usia baru film")
+
+
+def _add_movie_search(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--genre", help="Filter berdasarkan genre")
+    parser.add_argument("--search", help="Cari substring judul film")
+
+
+# Showtime argument groups
+def _add_showtime_create_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--movie-id", type=_movie_id, required=True, help="ID film")
+    parser.add_argument("--studio-id", type=_studio_id, required=True, help="ID studio")
+    parser.add_argument(
+        "--starts-at",
+        type=_iso_datetime,
+        required=True,
+        help="Waktu mulai (ISO-8601 dengan timezone)",
+    )
+    parser.add_argument("--base-price", type=_price_arg, required=True, help="Harga dasar tiket")
+    parser.add_argument(
+        "--ends-at",
+        type=_iso_datetime,
+        help="Waktu selesai opsional (dihitung otomatis dari durasi)",
+    )
+
+
+def _add_showtime_filter_fields(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--movie-id", type=_movie_id, help="Filter berdasarkan ID film")
+    parser.add_argument("--studio-id", type=_studio_id, help="Filter berdasarkan ID studio")
+
+
+# ---------------- ACTIONS ----------------
 
 CUSTOMER_ACTIONS = (
     Action("create", "Buat customer", commands.create_customer, (_add_customer_fields,)),
@@ -176,6 +341,137 @@ PROFILE_ACTIONS = (
     ),
 )
 
+CINEMA_ACTIONS = (
+    Action("create", "Tambah cabang bioskop", commands.create_cinema, (_add_cinema_fields,)),
+    Action(
+        "list",
+        "Daftar bioskop aktif",
+        commands.list_cinemas,
+        (_add_pagination, _add_cinema_filter),
+    ),
+    Action("get", "Ambil bioskop berdasarkan ID", commands.get_cinema, (_add_cinema_id,)),
+    Action(
+        "update",
+        "Ubah data bioskop",
+        commands.update_cinema,
+        (_add_cinema_id, _add_cinema_update_fields),
+    ),
+    Action(
+        "deactivate",
+        "Nonaktifkan bioskop beserta seluruh studio dan kursinya (cascade soft-delete)",
+        commands.deactivate_cinema,
+        (_add_cinema_id,),
+    ),
+)
+
+STUDIO_ACTIONS = (
+    Action(
+        "create",
+        "Tambah studio di bioskop",
+        commands.create_studio,
+        (_add_studio_create_fields,),
+    ),
+    Action(
+        "list",
+        "Daftar studio per bioskop",
+        commands.list_studios,
+        (_add_cinema_id, _add_active_filter),
+    ),
+    Action("get", "Ambil studio berdasarkan ID", commands.get_studio, (_add_studio_id,)),
+    Action(
+        "update",
+        "Ubah nama atau tipe studio",
+        commands.update_studio,
+        (_add_studio_id, _add_studio_update_fields),
+    ),
+    Action(
+        "deactivate",
+        "Nonaktifkan studio beserta kursinya",
+        commands.deactivate_studio,
+        (_add_studio_id,),
+    ),
+    Action(
+        "layout",
+        "Ambil denah kursi terstruktur untuk studio",
+        commands.get_studio_layout,
+        (_add_studio_id,),
+    ),
+)
+
+SEAT_ACTIONS = (
+    Action("create", "Tambah kursi tunggal", commands.create_seat, (_add_seat_create_fields,)),
+    Action(
+        "generate",
+        "Buat grid kursi otomatis untuk studio (e.g. baris A-D nomor 1-10)",
+        commands.generate_seats,
+        (_add_seat_generate_fields,),
+    ),
+    Action(
+        "list",
+        "Daftar kursi fisik per studio",
+        commands.list_seats,
+        (_add_studio_id, _add_active_filter),
+    ),
+    Action("deactivate", "Nonaktifkan kursi", commands.deactivate_seat, (_add_seat_id,)),
+)
+
+MOVIE_ACTIONS = (
+    Action(
+        "create",
+        "Tambah film baru ke katalog",
+        commands.create_movie,
+        (_add_movie_create_fields,),
+    ),
+    Action(
+        "list",
+        "Daftar katalog film aktif",
+        commands.list_movies,
+        (_add_pagination, _add_movie_search),
+    ),
+    Action("get", "Ambil detail film berdasarkan ID", commands.get_movie, (_add_movie_id,)),
+    Action(
+        "update",
+        "Ubah data katalog film",
+        commands.update_movie,
+        (_add_movie_id, _add_movie_update_fields),
+    ),
+    Action(
+        "deactivate",
+        "Nonaktifkan film dan batalkan jadwal mendatang",
+        commands.deactivate_movie,
+        (_add_movie_id,),
+    ),
+)
+
+SHOWTIME_ACTIONS = (
+    Action(
+        "create",
+        "Jadwalkan penayangan film di studio dengan deteksi bentrok jadwal",
+        commands.create_showtime,
+        (_add_showtime_create_fields,),
+    ),
+    Action(
+        "list",
+        "Daftar jadwal tayang mendatang",
+        commands.list_showtimes,
+        (_add_pagination, _add_showtime_filter_fields),
+    ),
+    Action("get", "Ambil jadwal berdasarkan ID", commands.get_showtime, (_add_showtime_id,)),
+    Action("cancel", "Batalkan jadwal penayangan", commands.cancel_showtime, (_add_showtime_id,)),
+    Action(
+        "complete",
+        "Tandai jadwal penayangan telah selesai",
+        commands.complete_showtime,
+        (_add_showtime_id,),
+    ),
+    Action(
+        "availability",
+        "Lihat ketersediaan kursi real-time untuk jadwal tayang",
+        commands.get_showtime_availability,
+        (_add_showtime_id,),
+    ),
+)
+
 
 def _register_actions(parser: argparse.ArgumentParser, actions: Sequence[Action]) -> None:
     subparsers = parser.add_subparsers(dest="action", required=True, title="action")
@@ -190,15 +486,30 @@ def _register_actions(parser: argparse.ArgumentParser, actions: Sequence[Action]
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Cinema Ticketing Management System — customer dan profile.",
+        description="Cinema Ticketing Management System CLI.",
         epilog=(
-            "Contoh: %(prog)s customer search --query yusep | %(prog)s profile get --customer-id 1"
+            "Contoh: %(prog)s cinema list --city Jakarta | "
+            "%(prog)s movie create --title 'Inception' --duration-minutes 148 | "
+            "%(prog)s showtime availability --showtime-id 1"
         ),
     )
     parser.add_argument("--check-db", action="store_true", help="Periksa koneksi PostgreSQL")
     modules = parser.add_subparsers(dest="command", title="modul")
+
     customer = modules.add_parser("customer", help="Kelola pelanggan")
     profile = modules.add_parser("profile", help="Kelola profil melalui customer ID")
+    cinema = modules.add_parser("cinema", help="Kelola bioskop")
+    studio = modules.add_parser("studio", help="Kelola studio bioskop")
+    seat = modules.add_parser("seat", help="Kelola kursi fisik studio")
+    movie = modules.add_parser("movie", help="Kelola katalog film")
+    showtime = modules.add_parser("showtime", help="Kelola jadwal tayang dan ketersediaan")
+
     _register_actions(customer, CUSTOMER_ACTIONS)
     _register_actions(profile, PROFILE_ACTIONS)
+    _register_actions(cinema, CINEMA_ACTIONS)
+    _register_actions(studio, STUDIO_ACTIONS)
+    _register_actions(seat, SEAT_ACTIONS)
+    _register_actions(movie, MOVIE_ACTIONS)
+    _register_actions(showtime, SHOWTIME_ACTIONS)
+
     return parser
