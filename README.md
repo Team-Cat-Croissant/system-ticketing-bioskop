@@ -11,9 +11,9 @@ perubahan cinema/studio/seat dan booking/ticket.
 
 Service cinema/studio/seat, movie/showtime, serta reservasi, pembatalan, expiry, dan kontrak
 status booking/ticket sudah tersedia melalui API Python. CLI menyediakan operasi
-**customer, profile, cinema, studio, seat, movie, dan showtime**. Payment masih berupa
+**customer, profile, cinema, studio, seat, movie, showtime, booking, dan ticket**. Payment masih berupa
 fondasi baca data; simulasi pembayaran dan reporting belum diimplementasikan. CLI
-booking/ticket, payment, dan report juga belum tersedia.
+payment dan report juga belum tersedia.
 
 Status implementasi per domain dan pekerjaan berikutnya tersedia di
 [ringkasan progres tim per 3 November 2026](docs/TEAM_TASKS.md#progres-implementasi--3-november-2026).
@@ -312,6 +312,35 @@ python -m cinema_ticketing showtime availability --showtime-id 1
 python -m cinema_ticketing showtime cancel --showtime-id 1
 ```
 
+### 9. Reservasi booking dan lihat tiket
+
+Gunakan ID customer aktif, jadwal mendatang, dan kursi aktif dari studio jadwal yang sama.
+Ganti ID contoh dengan hasil perintah sebelumnya:
+
+```bash
+python -m cinema_ticketing booking create \
+  --customer-id 1 --showtime-id 1 --seat-ids 1 2 --expires-in-minutes 15
+python -m cinema_ticketing booking detail --booking-id 1
+python -m cinema_ticketing booking list --customer-id 1 --limit 20 --offset 0
+python -m cinema_ticketing ticket list-by-booking --booking-id 1
+python -m cinema_ticketing ticket list-by-showtime --showtime-id 1
+python -m cinema_ticketing booking validate-payable --booking-id 1
+python -m cinema_ticketing booking cancel --booking-id 1
+python -m cinema_ticketing booking expire-stale --limit 100
+```
+
+Reservasi membuat booking `PENDING` dan tiket `RESERVED` dalam satu transaksi, maksimal
+10 kursi unik. Durasi hold 1–60 menit (default 15). Kode booking dibuat otomatis atau
+ditetapkan lewat `--booking-code`; gunakan `booking find-code --booking-code KODE` untuk
+mencarinya. `cancel` membebaskan kursi. `expire` dan `expire-stale` hanya mengakhiri
+reservasi yang batas waktunya sudah lewat berdasarkan waktu saat ini.
+`expire-stale` menghasilkan JSON `{"expired_count": N}` dan memproses maksimal `--limit`
+booking per pemanggilan; jalankan berkala sesuai kebutuhan.
+
+`validate-payable` hanya memeriksa kelayakan pembayaran. Proses pembayaran tetap
+menjadi pekerjaan modul Payment. Daftar tiket mencakup seluruh status; gunakan
+`showtime availability` untuk memeriksa kursi tersedia. Lihat [panduan booking](docs/BOOKINGS.md).
+
 ## Daftar seluruh action CLI
 
 Tambahkan awalan `python -m cinema_ticketing` sebelum modul dan action pada tabel berikut.
@@ -362,6 +391,19 @@ Notasi `[]` menunjukkan argumen opsional; tanda tersebut tidak diketik di termin
 | `showtime cancel` | `--showtime-id ID` |
 | `showtime complete` | `--showtime-id ID` |
 | `showtime availability` | `--showtime-id ID` |
+| `booking create` | `--customer-id ID --showtime-id ID --seat-ids ID [ID ...] [--expires-in-minutes 15] [--booking-code CODE]` |
+| `booking list` | `[--customer-id ID] [--limit 100] [--offset 0]` |
+| `booking get` | `--booking-id ID` |
+| `booking detail` | `--booking-id ID` |
+| `booking find-code` | `--booking-code CODE` |
+| `booking cancel` | `--booking-id ID` |
+| `booking expire` | `--booking-id ID` |
+| `booking expire-stale` | `[--limit 100]` |
+| `booking validate-payable` | `--booking-id ID` |
+| `ticket get` | `--ticket-id ID` |
+| `ticket list` | `[--limit 100] [--offset 0]` |
+| `ticket list-by-booking` | `--booking-id ID` |
+| `ticket list-by-showtime` | `--showtime-id ID` |
 
 Field profile opsional: `--full-name TEXT`, `--description TEXT`, `--about TEXT`.
 Untuk bantuan setiap modul atau action:
@@ -378,6 +420,9 @@ python -m cinema_ticketing seat --help
 python -m cinema_ticketing movie --help
 python -m cinema_ticketing showtime --help
 python -m cinema_ticketing showtime availability --help
+python -m cinema_ticketing booking --help
+python -m cinema_ticketing booking create --help
+python -m cinema_ticketing ticket --help
 ```
 
 `--check-db` digunakan sendiri dan tidak digabungkan dengan action customer/profile.
@@ -432,9 +477,9 @@ test dilewati. Jika diatur, koneksi dan skema harus tersedia. Fixture memakai tr
 luar dan savepoint, kemudian rollback data tes. Nomor sequence dapat tetap bertambah.
 
 Validasi pada 3 November 2026 mencakup customer/profile, cinema/studio/seat, movie/showtime,
-booking/ticket, CLI, dan fondasi database: **327 tes lulus**, termasuk integration test
+booking/ticket, CLI, dan fondasi database: **374 tes lulus**, termasuk integration test
 PostgreSQL pada database terpisah `cinema_ticketing_yusep_test` dan pemesanan kursi bersamaan;
-lint dan format lolos. Tanpa `TEST_DATABASE_URL`, hasilnya **240 lulus, 87 dilewati**.
+lint dan format lolos. Tanpa `TEST_DATABASE_URL`, integration test dilewati.
 Hasil ini belum memvalidasi mutasi payment atau reporting yang belum diimplementasikan.
 Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md)
 dan [panduan booking/ticket](docs/BOOKINGS.md).
