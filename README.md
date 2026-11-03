@@ -9,9 +9,14 @@ detail customer beserta profile, aktif/nonaktif pelanggan, serta create/update g
 dalam satu transaksi. Implementasi customer/profile telah digabungkan ke `main` bersama
 perubahan cinema/studio/seat dan booking/ticket.
 
-Service cinema/studio/seat serta reservasi, pembatalan, expiry, dan kontrak status booking/ticket
-sudah tersedia melalui API Python. Modul movie/showtime, payment, dan reporting masih perlu
-dilengkapi pemilik domain. CLI saat ini menyediakan operasi **customer dan profile**.
+Service cinema/studio/seat, movie/showtime, serta reservasi, pembatalan, expiry, dan kontrak
+status booking/ticket sudah tersedia melalui API Python. CLI menyediakan operasi
+**customer, profile, cinema, studio, seat, movie, dan showtime**. Payment masih berupa
+fondasi baca data; simulasi pembayaran dan reporting belum diimplementasikan. CLI
+booking/ticket, payment, dan report juga belum tersedia.
+
+Status implementasi per domain dan pekerjaan berikutnya tersedia di
+[ringkasan progres tim per 3 November 2026](docs/TEAM_TASKS.md#progres-implementasi--3-november-2026).
 
 - [Instalasi dan konfigurasi](#instalasi-dan-konfigurasi)
 - [Demo tanpa menyimpan data](#demo-tanpa-menyimpan-data)
@@ -426,9 +431,12 @@ menjalankan `pytest` agar kedua variabel tetap menunjuk database yang berbeda.
 test dilewati. Jika diatur, koneksi dan skema harus tersedia. Fixture memakai transaksi
 luar dan savepoint, kemudian rollback data tes. Nomor sequence dapat tetap bertambah.
 
-Validasi hasil integrasi customer/profile, cinema/studio/seat, dan booking/ticket:
-**265 tes lulus**, termasuk pengujian PostgreSQL serta pemesanan kursi bersamaan;
-lint dan format lolos. Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md)
+Validasi pada 3 November 2026 mencakup customer/profile, cinema/studio/seat, movie/showtime,
+booking/ticket, CLI, dan fondasi database: **327 tes lulus**, termasuk integration test
+PostgreSQL pada database terpisah `cinema_ticketing_yusep_test` dan pemesanan kursi bersamaan;
+lint dan format lolos. Tanpa `TEST_DATABASE_URL`, hasilnya **240 lulus, 87 dilewati**.
+Hasil ini belum memvalidasi mutasi payment atau reporting yang belum diimplementasikan.
+Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md)
 dan [panduan booking/ticket](docs/BOOKINGS.md).
 
 ## Struktur proyek dan panduan tim
