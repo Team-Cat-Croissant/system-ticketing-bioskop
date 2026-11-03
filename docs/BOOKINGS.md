@@ -119,3 +119,37 @@ print("Status Booking:", cancelled.booking.status)
 expired_count = booking_service.expire_stale_bookings()
 print(f"Berhasil mengkadaluarsakan {expired_count} booking.")
 ```
+
+## 7. CLI Booking & Ticket
+
+CLI memanggil service di atas dan menghasilkan JSON; error domain ditulis ke stderr
+dengan exit code 1, sedangkan kesalahan argumen memakai exit code 2.
+
+```bash
+python -m cinema_ticketing booking create --customer-id 1 --showtime-id 1 --seat-ids 1 2
+python -m cinema_ticketing booking get --booking-id 1
+python -m cinema_ticketing booking detail --booking-id 1
+python -m cinema_ticketing booking find-code --booking-code KODE_DARI_HASIL_CREATE
+python -m cinema_ticketing booking list --customer-id 1 --limit 20 --offset 0
+python -m cinema_ticketing booking validate-payable --booking-id 1
+python -m cinema_ticketing ticket get --ticket-id 1
+python -m cinema_ticketing ticket list --limit 20 --offset 0
+python -m cinema_ticketing ticket list-by-booking --booking-id 1
+python -m cinema_ticketing ticket list-by-showtime --showtime-id 1
+python -m cinema_ticketing booking cancel --booking-id 1
+python -m cinema_ticketing booking expire --booking-id 2
+python -m cinema_ticketing booking expire-stale --limit 100
+```
+
+Ganti ID/kode sesuai data masing-masing. `booking create` menerima 1–10 kursi unik,
+opsi `--expires-in-minutes` (1–60, default 15), serta `--booking-code` (opsional, otomatis
+jika diabaikan). Hasil create/detail/find-code/cancel/expire berisi `booking` dan `tickets`.
+`booking list` tanpa `--customer-id` menampilkan seluruh booking dengan pagination.
+`ticket list-by-booking` dan `ticket list-by-showtime` mencakup seluruh status tiket;
+ketersediaan kursi dibaca lewat `showtime availability`.
+
+`expire` memakai waktu saat ini dan menolak booking yang belum melewati `expires_at`.
+`expire-stale` menghasilkan `{"expired_count": N}`, memproses maksimal `--limit` booking
+per pemanggilan (1–1000, default 100), dan dapat dijalankan berkala.
+`validate-payable` tidak mengubah status atau mencatat payment; konfirmasi pembayaran
+tetap menggunakan kontrak transaksi modul Payment melalui `mark_paid`.
