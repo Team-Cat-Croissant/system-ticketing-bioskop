@@ -28,7 +28,8 @@ Ownership direktori tidak berarti anggota lain boleh mengubah kontraknya tanpa k
 
 ## Progres implementasi — 3 November 2026
 
-Ringkasan ini berdasarkan kode yang telah masuk `main` hingga commit `e05b627`.
+Ringkasan ini berdasarkan kode yang telah masuk `main` hingga commit `e05b627`,
+ditambah CLI booking/ticket pada branch `feature/booking-ticket-cli` yang menunggu review.
 Status implementasi dibedakan dari penerimaan/review tim pada checklist masing-masing
 anggota; keberadaan kode di `main` tidak menyatakan seluruh review telah selesai.
 
@@ -36,17 +37,20 @@ anggota; keberadaan kode di `main` tidak menyatakan seluruh review telah selesai
 |---|---|---|
 | Yusep | Core/config, koneksi dan transaksi PostgreSQL, runner migration; CRUD customer/profile, pencarian/detail, aktif/nonaktif, validasi, transaksi gabungan, CLI, tes, dan demo | Finalisasi penerimaan/review tim dan koordinasi integrasi akhir |
 | Falih | Cinema/studio/seat, denah kursi, movie/showtime, harga/durasi, validasi bentrok jadwal, ketersediaan kursi; CLI dan tes domain | Review tim serta regresi integrasi dengan booking/payment |
-| Adam | Reservasi multi-kursi, snapshot harga, cancel/expiry, proteksi double booking, kontrak `mark_paid`, tes rollback/concurrency | Konfirmasi kontrak pembayaran bersama Dimas; CLI booking/ticket belum tersedia |
+| Adam | Reservasi multi-kursi, snapshot harga, cancel/expiry, proteksi double booking, kontrak `mark_paid`, tes rollback/concurrency; CLI booking/ticket ditambahkan Yusep (dibantu Codex) pada branch integrasi | Review CLI dan konfirmasi kontrak pembayaran bersama Dimas |
 | Dimas | Model serta repository/service baca payment; referensi SQL laporan | Simulasi pembayaran, validasi nominal, retry/riwayat, transaksi atomik payment→booking→ticket, implementasi laporan, tes domain, dan CLI payment/report |
 
 Alur pemesanan sampai pembayaran dan laporan belum lengkap. Prioritas integrasi berikutnya
 adalah implementasi payment/report oleh Dimas menggunakan koneksi transaksi yang sama
 dengan kontrak booking Adam, kemudian pengujian skenario sukses, gagal, retry, dan rollback.
-CLI saat ini mencakup `customer`, `profile`, `cinema`, `studio`, `seat`, `movie`, dan `showtime`.
+CLI saat ini mencakup `customer`, `profile`, `cinema`, `studio`, `seat`, `movie`, `showtime`,
+`booking`, dan `ticket`. CLI booking/ticket menyediakan reservasi, pembacaan dan pencarian,
+cancel, expiry, pemeriksaan kelayakan pembayaran, serta daftar tiket per booking/jadwal.
 
 **Verifikasi 3 November 2026:** `pytest -q` dengan PostgreSQL pada database terpisah
-`cinema_ticketing_yusep_test` menghasilkan **327 passed**. Tanpa `TEST_DATABASE_URL`,
-hasilnya **240 passed, 87 skipped**. `ruff check .` dan `ruff format --check .` lolos.
+`cinema_ticketing_yusep_test` menghasilkan **374 passed** setelah penambahan CLI booking/ticket.
+Tanpa `TEST_DATABASE_URL`, integration test dilewati. `ruff check .` dan
+`ruff format --check .` lolos.
 Suite ini belum membuktikan mutasi payment atau reporting yang belum diimplementasikan.
 
 ## Yusep — Core System & Customer Management

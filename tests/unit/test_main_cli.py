@@ -21,7 +21,17 @@ def forbid_configuration(monkeypatch):
 def test_no_arguments_prints_help_without_database(forbid_configuration, capsys):
     assert cli.main([]) == 0
     output = capsys.readouterr()
-    for module_name in ("customer", "profile", "cinema", "studio", "seat", "movie", "showtime"):
+    for module_name in (
+        "customer",
+        "profile",
+        "cinema",
+        "studio",
+        "seat",
+        "movie",
+        "showtime",
+        "booking",
+        "ticket",
+    ):
         assert module_name in output.out
     assert output.err == ""
 
@@ -37,6 +47,11 @@ def test_no_arguments_prints_help_without_database(forbid_configuration, capsys)
         ["seat", "--help"],
         ["movie", "--help"],
         ["showtime", "--help"],
+        ["booking", "--help"],
+        ["ticket", "--help"],
+        ["booking", "create", "--help"],
+        ["booking", "expire-stale", "--help"],
+        ["ticket", "list-by-showtime", "--help"],
         ["customer", "create-with-profile", "--help"],
         ["profile", "update", "--help"],
         ["cinema", "create", "--help"],
@@ -63,6 +78,27 @@ def test_help_needs_no_database(forbid_configuration, capsys, arguments):
         ["seat"],
         ["movie"],
         ["showtime"],
+        ["booking"],
+        ["ticket"],
+        ["booking", "create"],
+        ["booking", "get", "--booking-id", "0"],
+        ["booking", "cancel", "--booking-id", "-1"],
+        ["booking", "expire", "--booking-id", str(2**63)],
+        ["booking", "detail", "--booking-id", "abc"],
+        ["booking", "find-code", "--booking-code", "AB"],
+        ["booking", "find-code", "--booking-code", "BAD@CODE"],
+        ["booking", "list", "--customer-id", "0"],
+        ["booking", "list", "--offset", "-1"],
+        ["booking", "expire-stale", "--limit", "0"],
+        ["booking", "expire-stale", "--limit", "1001"],
+        ["booking", "expire-stale", "--offset", "1"],
+        ["booking", "validate-payable"],
+        ["booking", "confirm-payment", "--booking-id", "1"],
+        ["ticket", "get", "--ticket-id", "0"],
+        ["ticket", "get", "--ticket-id", str(2**63)],
+        ["ticket", "list", "--limit", "1001"],
+        ["ticket", "list-by-booking"],
+        ["ticket", "list-by-showtime", "--showtime-id", "-1"],
         ["unknown"],
         ["customer", "create", "--username", "user"],
         ["customer", "get", "--customer-id", "0"],
@@ -112,6 +148,26 @@ def test_help_needs_no_database(forbid_configuration, capsys, arguments):
 def test_invalid_arguments_rejected_before_configuration(forbid_configuration, capsys, arguments):
     with pytest.raises(SystemExit) as exc:
         cli.main(arguments)
+    assert exc.value.code == 2
+    assert "error:" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        [],
+        ["--seat-ids"],
+        ["--seat-ids", "0"],
+        ["--seat-ids", "1.5"],
+        ["--seat-ids", str(2**63)],
+        ["--seat-ids", "1", "--expires-in-minutes", "0"],
+        ["--seat-ids", "1", "--expires-in-minutes", "61"],
+        ["--seat-ids", "1", "--booking-code", "INVALID@CODE"],
+    ],
+)
+def test_invalid_booking_selection_needs_no_database(forbid_configuration, capsys, extra):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["booking", "create", "--customer-id", "1", "--showtime-id", "1", *extra])
     assert exc.value.code == 2
     assert "error:" in capsys.readouterr().err
 
