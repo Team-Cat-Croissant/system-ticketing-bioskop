@@ -12,6 +12,15 @@ from cinema_ticketing.modules.cinemas.service import CinemaService, SeatService,
 from cinema_ticketing.modules.customers.models import Customer, CustomerDetail, Profile, ProfileData
 from cinema_ticketing.modules.customers.service import CustomerService, ProfileService
 from cinema_ticketing.modules.movies.service import MovieService, ShowtimeService
+from cinema_ticketing.modules.payments.models import Payment, PaymentResult
+from cinema_ticketing.modules.payments.service import PaymentService
+from cinema_ticketing.modules.reports.models import (
+    MovieTicketReportRow,
+    OccupancyReportRow,
+    PaymentSuccessReport,
+    RevenueReportRow,
+)
+from cinema_ticketing.modules.reports.service import ReportService
 
 CommandResult: TypeAlias = Any
 CommandHandler: TypeAlias = Callable[[Namespace, Database], CommandResult]
@@ -329,3 +338,55 @@ def complete_showtime(args: Namespace, database: Database) -> Any:
 
 def get_showtime_availability(args: Namespace, database: Database) -> Any:
     return ShowtimeService(database).get_seat_availability(args.showtime_id)
+
+
+# ==================== PAYMENT ====================
+
+
+def process_payment(args: Namespace, database: Database) -> PaymentResult:
+    paid_at = datetime.fromisoformat(args.paid_at) if args.paid_at else None
+    return PaymentService(database).process_payment(
+        args.booking_id,
+        args.amount,
+        args.method,
+        provider_reference=args.reference,
+        simulate_success=args.result == "success",
+        paid_at=paid_at,
+    )
+
+
+def get_payment(args: Namespace, database: Database) -> Payment:
+    return PaymentService(database).get(args.payment_id)
+
+
+def list_payments(args: Namespace, database: Database) -> list[Payment]:
+    return PaymentService(database).list(limit=args.limit, offset=args.offset)
+
+
+def payment_history(args: Namespace, database: Database) -> list[Payment]:
+    return PaymentService(database).list_by_booking(
+        args.booking_id, limit=args.limit, offset=args.offset
+    )
+
+
+# ==================== REPORT ====================
+
+
+def _report_range(args: Namespace) -> tuple[datetime, datetime]:
+    return datetime.fromisoformat(args.start), datetime.fromisoformat(args.end)
+
+
+def report_revenue(args: Namespace, database: Database) -> list[RevenueReportRow]:
+    return ReportService(database).revenue_by_day(*_report_range(args))
+
+
+def report_tickets(args: Namespace, database: Database) -> list[MovieTicketReportRow]:
+    return ReportService(database).tickets_per_movie(*_report_range(args))
+
+
+def report_occupancy(args: Namespace, database: Database) -> list[OccupancyReportRow]:
+    return ReportService(database).occupancy_by_showtime(*_report_range(args))
+
+
+def report_payment_success(args: Namespace, database: Database) -> PaymentSuccessReport:
+    return ReportService(database).payment_success_ratio(*_report_range(args))

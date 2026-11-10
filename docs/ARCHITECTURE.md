@@ -16,6 +16,12 @@ gabungan serta argumen CLI. Lihat [CUSTOMERS.md](CUSTOMERS.md) untuk kontrak, de
 integrasi yang tersisa. Tabel baseline di bawah tetap mencatat kondisi sebelum implementasi
 tersebut; perubahan customer/profile masih menunggu PR dan review tim.
 
+Pembaruan setelah revisi desain: implementasi lokal domain payment/reporting milik Dimas
+telah tersedia pada branch `feature/payment-reporting`, termasuk simulasi payment,
+transaksi atomik payment→booking→tiket, trigger nominal, empat laporan agregasi, dan CLI
+`payment`/`report`. Lihat [PAYMENTS.md](PAYMENTS.md) untuk kontrak, SQL, dan hasil 462 tes;
+perubahan tersebut masih menunggu PR dan review tim.
+
 ## Alur pemanggilan
 
 **Script Python atau Pytest → Service → Repository → psycopg → PostgreSQL**

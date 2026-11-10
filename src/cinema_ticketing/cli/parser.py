@@ -4,6 +4,7 @@ import argparse
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 
 from cinema_ticketing.cli import commands
 from cinema_ticketing.cli.commands import CommandHandler
@@ -23,6 +24,11 @@ from cinema_ticketing.modules.customers.validators import validate_id
 from cinema_ticketing.modules.movies.validators import (
     validate_base_price,
     validate_duration_minutes,
+)
+from cinema_ticketing.modules.payments.validators import (
+    validate_payment_amount,
+    validate_payment_method,
+    validate_payment_reference,
 )
 from cinema_ticketing.shared.limits import DEFAULT_PAGE_SIZE
 from cinema_ticketing.shared.validators import validate_limit, validate_offset
@@ -79,6 +85,31 @@ def _booking_id(value: str) -> int:
 
 def _ticket_id(value: str) -> int:
     return _integer_argument(value, validate_id)
+
+
+def _payment_id(value: str) -> int:
+    return _integer_argument(value, validate_id)
+
+
+def _payment_amount(value: str) -> Decimal:
+    try:
+        return validate_payment_amount(value)
+    except ValidationError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def _payment_method(value: str) -> str:
+    try:
+        return validate_payment_method(value)
+    except ValidationError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def _payment_reference(value: str) -> str:
+    try:
+        return validate_payment_reference(value)
+    except ValidationError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
 def _expiration_minutes(value: str) -> int:
@@ -323,6 +354,53 @@ def _add_batch_limit(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--limit", type=_limit, default=DEFAULT_PAGE_SIZE)
 
 
+# Payment argument groups
+def _add_payment_id(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--payment-id", type=_payment_id, required=True)
+
+
+def _add_payment_fields(parser: argparse.ArgumentParser) -> None:
+    _add_booking_id(parser)
+    parser.add_argument("--amount", type=_payment_amount, required=True, help="Nominal pembayaran")
+    parser.add_argument(
+        "--method", type=_payment_method, required=True, help="Metode pembayaran (CARD, CASH, ...)"
+    )
+    parser.add_argument(
+        "--reference",
+        type=_payment_reference,
+        help="Referensi provider opsional; otomatis jika diabaikan",
+    )
+    parser.add_argument(
+        "--result",
+        choices=("success", "failed"),
+        default="success",
+        help="Hasil simulasi pembayaran (default: success)",
+    )
+    parser.add_argument(
+        "--paid-at",
+        type=_iso_datetime,
+        help="Waktu pembayaran ISO-8601 dengan timezone; default sekarang",
+    )
+
+
+# Report argument groups
+def _add_report_range(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--from",
+        dest="start",
+        type=_iso_datetime,
+        required=True,
+        help="Awal rentang laporan (ISO-8601 dengan timezone)",
+    )
+    parser.add_argument(
+        "--to",
+        dest="end",
+        type=_iso_datetime,
+        required=True,
+        help="Akhir rentang laporan (ISO-8601 dengan timezone, eksklusif)",
+    )
+
+
 # ---------------- ACTIONS ----------------
 
 BOOKING_ACTIONS = (
@@ -388,6 +466,55 @@ TICKET_ACTIONS = (
         "Daftar tiket pada jadwal seluruh status",
         commands.list_tickets_by_showtime,
         (_add_showtime_id,),
+    ),
+)
+
+PAYMENT_ACTIONS = (
+    Action(
+        "process",
+        "Simulasikan satu percobaan pembayaran booking",
+        commands.process_payment,
+        (_add_payment_fields,),
+    ),
+    Action("get", "Ambil payment berdasarkan ID", commands.get_payment, (_add_payment_id,)),
+    Action(
+        "list",
+        "Daftar seluruh percobaan pembayaran",
+        commands.list_payments,
+        (_add_pagination,),
+    ),
+    Action(
+        "history",
+        "Riwayat percobaan pembayaran sebuah booking",
+        commands.payment_history,
+        (_add_booking_id, _add_pagination),
+    ),
+)
+
+REPORT_ACTIONS = (
+    Action(
+        "revenue",
+        "Laporan pendapatan per hari",
+        commands.report_revenue,
+        (_add_report_range,),
+    ),
+    Action(
+        "tickets",
+        "Laporan tiket terjual per film",
+        commands.report_tickets,
+        (_add_report_range,),
+    ),
+    Action(
+        "occupancy",
+        "Laporan okupansi kursi per jadwal",
+        commands.report_occupancy,
+        (_add_report_range,),
+    ),
+    Action(
+        "payment-success",
+        "Rasio keberhasilan percobaan pembayaran",
+        commands.report_payment_success,
+        (_add_report_range,),
     ),
 )
 
@@ -638,6 +765,8 @@ def build_parser() -> argparse.ArgumentParser:
     showtime = modules.add_parser("showtime", help="Kelola jadwal tayang dan ketersediaan")
     booking = modules.add_parser("booking", help="Kelola reservasi dan riwayat pemesanan")
     ticket = modules.add_parser("ticket", help="Lihat tiket berdasarkan booking atau jadwal")
+    payment = modules.add_parser("payment", help="Proses dan riwayat pembayaran simulasi")
+    report = modules.add_parser("report", help="Laporan pendapatan, tiket, okupansi, payment")
 
     _register_actions(customer, CUSTOMER_ACTIONS)
     _register_actions(profile, PROFILE_ACTIONS)
@@ -648,5 +777,7 @@ def build_parser() -> argparse.ArgumentParser:
     _register_actions(showtime, SHOWTIME_ACTIONS)
     _register_actions(booking, BOOKING_ACTIONS)
     _register_actions(ticket, TICKET_ACTIONS)
+    _register_actions(payment, PAYMENT_ACTIONS)
+    _register_actions(report, REPORT_ACTIONS)
 
     return parser
