@@ -14,6 +14,8 @@ diterapkan tidak boleh diubah; tambahkan migration berikutnya.
 - `ticket_studio_guard.sql`: referensi trigger setelah penyelarasan ERD pada migration 0004.
 - `../migrations/0005_payment_amount_guard.sql`: trigger yang menolak payment dengan nominal
   berbeda dari `bookings.total_amount`, termasuk INSERT langsung ke tabel `payments`.
+- `../migrations/0006_payment_guard_update_lock.sql`: mengganti kunci trigger menjadi
+  `FOR UPDATE` agar dua payment `SUCCESS` bersamaan tidak deadlock.
 
 File referensi bukan pengganti migration. Query aplikasi ditulis langsung di
 `src/cinema_ticketing/modules/*/repository.py`, sehingga isi `reports.sql` harus tetap

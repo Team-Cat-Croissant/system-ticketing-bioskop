@@ -17,7 +17,7 @@ payment → booking → ticket, serta laporan pendapatan/tiket/okupansi/payment 
 tersedia. Lihat [panduan payment dan laporan](docs/PAYMENTS.md).
 
 Status implementasi per domain dan pekerjaan berikutnya tersedia di
-[ringkasan progres tim per 3 November 2026](docs/TEAM_TASKS.md#progres-implementasi--3-november-2026).
+[ringkasan progres tim per 10 November 2026](docs/TEAM_TASKS.md#progres-implementasi--10-november-2026).
 
 - [Instalasi dan konfigurasi](#instalasi-dan-konfigurasi)
 - [Demo tanpa menyimpan data](#demo-tanpa-menyimpan-data)
@@ -120,11 +120,13 @@ Setelah instalasi dan migration, jalankan:
 
 ```bash
 python -m scripts.demo_customers
+python -m scripts.demo_payment_report
 ```
 
-Demo menjalankan create/update customer dan profile, pencarian, aktif/nonaktif,
-penolakan profile ganda, serta penghapusan. Seluruh perubahan demo di-rollback saat
-selesai; nomor sequence PostgreSQL dapat tetap bertambah.
+Demo customer menjalankan create/update customer dan profile, pencarian, aktif/nonaktif,
+penolakan profile ganda, serta penghapusan. Demo payment/report menjalankan reservasi,
+payment sukses, payment gagal, retry, dan keempat laporan. Seluruh perubahan demo
+di-rollback saat selesai; nomor sequence PostgreSQL dapat tetap bertambah.
 
 ## Contoh penggunaan
 
@@ -521,12 +523,13 @@ test dilewati. Jika diatur, koneksi dan skema harus tersedia. Fixture memakai tr
 luar dan savepoint, kemudian rollback data tes. Nomor sequence dapat tetap bertambah.
 
 Validasi pada 10 November 2026 mencakup customer/profile, cinema/studio/seat, movie/showtime,
-booking/ticket, payment/report, CLI, dan fondasi database: **462 tes lulus**, termasuk
-integration test PostgreSQL pada database terpisah dan pemesanan kursi bersamaan; lint dan
-format lolos. Tanpa `TEST_DATABASE_URL`, integration test dilewati. Tes payment mencakup
-sukses, gagal, retry, nominal tidak cocok, booking expired/cancelled, pembayaran ganda,
-referensi duplikat, serta rollback transaksi; tes laporan mencakup agregasi pendapatan,
-tiket per film, okupansi, rasio payment, dan validasi rentang waktu.
+booking/ticket, payment/report, CLI, dan fondasi database: **464 tes lulus**, termasuk
+integration test PostgreSQL pada database terpisah, pemesanan kursi bersamaan, payment
+bersamaan, dan trigger nominal payment; lint dan format lolos. Tanpa `TEST_DATABASE_URL`,
+integration test dilewati. Tes payment mencakup sukses, gagal, retry, nominal tidak cocok,
+booking expired/cancelled, pembayaran ganda, referensi duplikat, trigger INSERT langsung,
+serta rollback transaksi; tes laporan mencakup agregasi pendapatan, tiket per film,
+okupansi, rasio payment, dan validasi rentang waktu.
 Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md),
 [panduan booking/ticket](docs/BOOKINGS.md), dan [panduan payment/report](docs/PAYMENTS.md).
 

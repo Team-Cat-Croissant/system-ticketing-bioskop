@@ -27,10 +27,11 @@ def test_migrations_are_repeatable(migration_database) -> None:
         "0003_pin_trigger_search_path.sql",
         "0004_align_final_erd.sql",
         "0005_payment_amount_guard.sql",
+        "0006_payment_guard_update_lock.sql",
     ]
     assert apply_migrations(migration_database, MIGRATIONS) == []
     with migration_database.transaction() as connection:
-        assert connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 5
+        assert connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 6
         assert connection.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 0
 
 
@@ -81,6 +82,7 @@ def test_adopt_previous_alembic_schema_preserves_data(migration_database, revisi
             "0003_pin_trigger_search_path.sql",
             "0004_align_final_erd.sql",
             "0005_payment_amount_guard.sql",
+            "0006_payment_guard_update_lock.sql",
         ]
     )
     with migration_database.transaction() as connection:

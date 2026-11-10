@@ -18,6 +18,7 @@ ownership ada di [TEAM_TASKS.md](TEAM_TASKS.md); kontrak booking ada di
 | `modules/reports/service.py` | Validasi rentang waktu dan orchestration laporan |
 | `modules/reports/validators.py` | Rentang waktu wajib timezone-aware dan berurutan |
 | `migrations/0005_payment_amount_guard.sql` | Trigger nominal payment = total booking |
+| `migrations/0006_payment_guard_update_lock.sql` | Kunci booking `FOR UPDATE` agar payment bersamaan tidak deadlock |
 | `sql/reports.sql` | Referensi keempat query laporan |
 
 Modul reports tidak memiliki tabel sendiri; laporan membaca tabel transaksi yang sudah ada.
@@ -88,8 +89,9 @@ all_payments = service.list(limit=100, offset=0)
 Service membuka **satu** `Database.transaction()`. Payment dicatat lebih dahulu, lalu
 `BookingService.mark_paid(connection, ...)` mengubah booking dan tiket pada koneksi yang
 sama. Jika salah satu langkah gagal, seluruh INSERT/UPDATE di-ROLLBACK sehingga tidak ada
-payment setengah jadi. Trigger migration 0005 juga menolak nominal yang tidak sama dengan
-total booking walaupun INSERT dilakukan langsung ke tabel `payments`.
+payment setengah jadi. Trigger migration 0005 (dikunci ulang pada migration 0006) juga
+menolak nominal yang tidak sama dengan total booking walaupun INSERT dilakukan langsung
+ke tabel `payments`, serta menyerialkan dua percobaan pembayaran pada booking yang sama.
 
 ## Laporan
 
@@ -144,6 +146,16 @@ Hasil CLI berupa JSON. `--result` default `success`; `--paid-at` opsional untuk 
 waktu pembayaran tertentu. Rentang laporan wajib menyertakan timezone; `report` menolak
 rentang kosong atau terbalik.
 
+## Demo end-to-end
+
+```bash
+python -m scripts.demo_payment_report
+```
+
+Demo membuat customer, cinema/studio/kursi, film/jadwal, dua reservasi, payment sukses,
+payment gagal, retry, lalu menampilkan keempat laporan. Seluruh perubahan dijalankan pada
+satu koneksi dan selalu di-rollback, sehingga database tidak menyimpan data demo.
+
 ## Integrasi lintas domain
 
 - **Adam → Dimas:** `BookingService.mark_paid(connection, booking_id, paid_at=...)` adalah
@@ -161,12 +173,15 @@ rentang kosong atau terbalik.
 - `tests/unit/test_reports.py`: model laporan dan validasi rentang waktu.
 - `tests/integration/test_payments.py`: sukses, gagal, retry, nominal tidak cocok, booking
   expired/cancelled, payment ganda, referensi duplikat, rollback saat update booking/tiket
-  gagal, pagination, dan not-found.
+  gagal, trigger nominal melalui INSERT langsung, dua payment `SUCCESS` bersamaan,
+  pagination, dan not-found.
 - `tests/integration/test_reports.py`: agregasi pendapatan, tiket per film, okupansi,
   rasio payment, filter rentang, dan validasi rentang.
 - `tests/integration/test_cli.py`: alur CLI payment/report end-to-end.
-- `tests/integration/test_migrations.py`: migration 0005 repeatable dan termasuk dalam
-  adopsi skema lama.
+- `tests/integration/test_migrations.py`: migration 0005–0006 repeatable dan termasuk
+  dalam adopsi skema lama.
+- `scripts/demo_payment_report.py`: demo booking → payment → report dalam satu transaksi
+  yang di-rollback.
 
-Validasi terakhir: **462 tes lulus** dengan PostgreSQL test database terpisah; `ruff check .`
+Validasi terakhir: **464 tes lulus** dengan PostgreSQL test database terpisah; `ruff check .`
 dan `ruff format --check .` lolos.
