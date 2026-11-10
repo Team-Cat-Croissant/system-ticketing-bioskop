@@ -1,4 +1,4 @@
-"""Data dummy non-payment/reporting; seluruh insert di-commit atau rollback bersama."""
+"""Data dummy termasuk payment/reporting; seluruh insert di-commit atau rollback bersama."""
 
 from pathlib import Path
 
@@ -27,6 +27,8 @@ def seed_dummy(database: Database) -> dict[str, int]:
                  JOIN cinemas c USING (cinema_id) WHERE c.name LIKE '[DUMMY] %'),
                 (SELECT count(*) FROM bookings WHERE booking_code LIKE 'DUMMY-BK-%'),
                 (SELECT count(*) FROM tickets t JOIN bookings b USING (booking_id)
+                 WHERE b.booking_code LIKE 'DUMMY-BK-%'),
+                (SELECT count(*) FROM payments p JOIN bookings b USING (booking_id)
                  WHERE b.booking_code LIKE 'DUMMY-BK-%')
         """).fetchone()
         names = (
@@ -39,6 +41,7 @@ def seed_dummy(database: Database) -> dict[str, int]:
             "showtimes",
             "bookings",
             "tickets",
+            "payments",
         )
         return dict(zip(names, row, strict=True))
 

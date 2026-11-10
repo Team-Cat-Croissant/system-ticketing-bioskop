@@ -12,6 +12,9 @@ diterapkan tidak boleh diubah; tambahkan migration berikutnya.
   tiket per film, okupansi per jadwal, dan rasio keberhasilan payment. Query memakai JOIN,
   subquery, `FILTER`, `date_trunc`, dan agregasi.
 - `ticket_studio_guard.sql`: referensi trigger setelah penyelarasan ERD pada migration 0004.
+- `dummy_data.sql`: dataset dummy atomik/idempotent (customer, bioskop, jadwal, booking,
+  tiket, dan payment) yang dijalankan `python -m scripts.seed_dummy`; rincian di
+  [DUMMY_DATA.md](../docs/DUMMY_DATA.md).
 - `../migrations/0005_payment_amount_guard.sql`: trigger yang menolak payment dengan nominal
   berbeda dari `bookings.total_amount`, termasuk INSERT langsung ke tabel `payments`.
 - `../migrations/0006_payment_guard_update_lock.sql`: mengganti kunci trigger menjadi

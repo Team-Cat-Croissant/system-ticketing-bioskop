@@ -64,7 +64,7 @@ end-to-end, serta dokumentasi. Detail API, aturan, SQL, dan bukti pengujian ada 
 [log kontribusi](CONTRIBUTION_LOG.md).
 
 **Verifikasi 10 November 2026:** `pytest -q` dengan database PostgreSQL terpisah
-`cinema_ticketing_dimas_test` menghasilkan **464 passed**; `ruff check .` dan
+`cinema_ticketing_dimas_test` menghasilkan **467 passed**; `ruff check .` dan
 `ruff format --check .` lolos. Suite kini membuktikan mutasi payment, rollback,
 trigger nominal melalui INSERT langsung, payment bersamaan, dan agregasi laporan,
 bukan hanya pembacaan data.

@@ -183,5 +183,6 @@ satu koneksi dan selalu di-rollback, sehingga database tidak menyimpan data demo
 - `scripts/demo_payment_report.py`: demo booking → payment → report dalam satu transaksi
   yang di-rollback.
 
-Validasi terakhir: **464 tes lulus** dengan PostgreSQL test database terpisah; `ruff check .`
-dan `ruff format --check .` lolos.
+Validasi terakhir: **467 tes lulus** dengan PostgreSQL test database terpisah, termasuk tes
+dataset dummy yang memeriksa payment dan keempat laporan; `ruff check .` dan
+`ruff format --check .` lolos.

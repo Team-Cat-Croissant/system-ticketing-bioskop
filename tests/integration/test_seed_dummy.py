@@ -1,11 +1,14 @@
 """Dataset dummy harus konsisten, idempotent, dan tidak menimpa data pengguna."""
 
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 from psycopg.errors import UniqueViolation
 
 from cinema_ticketing.modules.bookings.service import BookingService
+from cinema_ticketing.modules.reports.service import ReportService
 from scripts.seed_dummy import seed_dummy
 
 pytestmark = pytest.mark.integration
@@ -18,8 +21,9 @@ EXPECTED = {
     "seats": 96,
     "movies": 4,
     "showtimes": 12,
-    "bookings": 8,
-    "tickets": 16,
+    "bookings": 12,
+    "tickets": 24,
+    "payments": 5,
 }
 
 
@@ -33,11 +37,12 @@ def test_dummy_relations_prices_and_statuses_are_consistent(database):
             WHERE b.booking_code LIKE 'DUMMY-BK-%'
             GROUP BY b.booking_id
         """).fetchall()
-        assert len(rows) == 8
+        assert len(rows) == 12
         for _, status, total, ticket_total, showtime_count, ticket_statuses in rows:
+            expected_ticket_status = {"PENDING": "RESERVED", "PAID": "ISSUED"}.get(status, status)
             assert total == ticket_total
             assert showtime_count == 1
-            assert ticket_statuses == ["RESERVED" if status == "PENDING" else status]
+            assert ticket_statuses == [expected_ticket_status]
         assert (
             connection.execute("""
             SELECT count(*) FROM tickets t JOIN bookings b USING (booking_id)
@@ -63,6 +68,55 @@ def test_dummy_relations_prices_and_statuses_are_consistent(database):
         """).fetchone()[0]
             == 4
         )
+        payments = connection.execute("""
+            SELECT b.status, p.status, p.amount, b.total_amount, p.paid_at,
+                   count(t.ticket_id), array_agg(DISTINCT t.status),
+                   bool_and(t.issued_at IS NOT NULL)
+            FROM bookings b
+            JOIN payments p USING (booking_id)
+            JOIN tickets t USING (booking_id)
+            WHERE b.booking_code LIKE 'DUMMY-BK-%'
+            GROUP BY b.booking_id, b.status, p.status, p.amount, b.total_amount, p.paid_at
+        """).fetchall()
+        assert len(payments) == 5
+        for (
+            booking_status,
+            payment_status,
+            amount,
+            total,
+            paid_at,
+            tickets,
+            ticket_statuses,
+            all_issued,
+        ) in payments:
+            assert amount == total
+            assert tickets == 2
+            if payment_status == "SUCCESS":
+                assert booking_status == "PAID"
+                assert paid_at is not None
+                assert ticket_statuses == ["ISSUED"]
+                assert all_issued
+            else:
+                assert payment_status == "FAILED"
+                assert booking_status == "PENDING"
+                assert paid_at is None
+                assert ticket_statuses == ["RESERVED"]
+                assert not all_issued
+
+    now = datetime.now(UTC)
+    reports = ReportService(database)
+    start, end = now - timedelta(days=7), now + timedelta(days=7)
+    revenue = reports.revenue_by_day(start, end)
+    assert sum(row.payment_count for row in revenue) == 4
+    assert sum(row.revenue for row in revenue) == Decimal("460000.00")
+    ratio = reports.payment_success_ratio(start, end)
+    assert (ratio.total_attempts, ratio.success_count, ratio.failed_count) == (5, 4, 1)
+    assert ratio.success_ratio == Decimal("0.8000")
+    movies = reports.tickets_per_movie(start, end)
+    assert sum(row.paid_tickets for row in movies) == 8
+    assert sum(row.revenue for row in movies) == Decimal("460000.00")
+    occupancy = reports.occupancy_by_showtime(start, end)
+    assert sum(row.sold_tickets for row in occupancy) == 8
 
 
 def test_dummy_rerun_preserves_ids_user_changes_and_unrelated_data(database):

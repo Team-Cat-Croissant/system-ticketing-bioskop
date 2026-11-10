@@ -4,23 +4,21 @@
 
 | Branch | Tujuan/pemilik |
 |---|---|
-| `main` | Versi stabil dan hasil akhir |
-| `develop` | Integrasi perubahan yang telah ditinjau |
+| `main` | Versi stabil, integrasi perubahan yang telah ditinjau, dan hasil akhir |
 | `feature/customer-management` | Yusep |
 | `feature/cinema-showtime` | Falih |
 | `feature/booking-ticket` | Adam |
 | `feature/payment-reporting` | Dimas |
 | `docs/*` | Penyelarasan dokumen/desain bersama |
 
-Aturan tim: perubahan tidak di-push langsung ke `main`/`develop`. Feature branch dibuat
-dari `develop`, lalu diajukan melalui Pull Request kembali ke `develop`. Versi hasil
-integrasi diajukan ke `main` melalui PR.
+Aturan tim: perubahan tidak di-push langsung ke `main`. Feature branch dibuat dari `main`,
+lalu diajukan melalui Pull Request kembali ke `main`. Branch dokumentasi dapat di-push
+untuk ditinjau tanpa mengubah branch stabil.
 
-Pada pemeriksaan awal 26 Oktober 2026, branch `develop` belum tersedia di remote.
-Koordinator/admin perlu menyiapkan branch integrasi dan pengaturan proteksi sebelum
-PR fitur dimulai. Aturan
-di dokumen ini tidak mengaktifkan proteksi GitHub secara otomatis. Branch dokumentasi
-dapat di-push untuk ditinjau tanpa mengubah branch stabil.
+Branch integrasi `develop` tidak digunakan pada pelaksanaan proyek ini. PR fitur booking
+dan payment telah digabung langsung ke `main` setelah pemeriksaan; riwayatnya tercatat di
+[log kontribusi](CONTRIBUTION_LOG.md). Aturan di dokumen ini tidak mengaktifkan proteksi
+GitHub secara otomatis.
 
 ## Aturan PR
 
@@ -54,5 +52,5 @@ Contoh tersebut adalah format pesan, bukan implementasi atau penandaan tugas sel
 | Ketersediaan kursi | Falih dan Adam menyepakati status aktif serta query baca |
 | `docs/` | Dokumen diperbarui bersama implementasi, tanpa mengklaim tugas anggota lain selesai |
 
-Pengaktifan branch protection, pembuatan `develop`, implementasi fitur, dan merge PR
-tetap tindakan tim/koordinator pada tahap masing-masing; revisi desain tidak melakukannya.
+Pengaktifan branch protection, implementasi fitur, dan merge PR tetap tindakan
+tim/koordinator pada tahap masing-masing; revisi desain tidak melakukannya.

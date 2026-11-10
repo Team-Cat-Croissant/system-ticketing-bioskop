@@ -1,5 +1,5 @@
--- Data fiktif untuk laporan progres non-payment/reporting.
--- Jalankan seluruh file dalam SATU transaksi setelah migration 0001–0004.
+-- Data fiktif untuk laporan progres, termasuk payment dan laporan pendapatan.
+-- Jalankan seluruh file dalam SATU transaksi setelah migration 0001–0006.
 SET LOCAL search_path TO system_ticketing_bioskop, pg_temp;
 SELECT pg_advisory_xact_lock(72418393);
 
@@ -34,8 +34,11 @@ DECLARE
     price numeric(12,2);
     booking_state text;
     ticket_state text;
+    seat_row_var text;
+    seat_start integer;
     deadline timestamptz;
     code text;
+    payment_code text;
     cinema_name text;
     city_name text;
     address_text text;
@@ -136,7 +139,7 @@ BEGIN
         END LOOP;
     END LOOP;
 
-    FOR i IN 1..8 LOOP
+    FOR i IN 1..12 LOOP
         code := 'DUMMY-BK-' || lpad(i::text, 3, '0');
         -- Jangan mengembalikan status/expiry atau mengubah tiket pada pemanggilan ulang.
         IF EXISTS (SELECT 1 FROM bookings WHERE booking_code = code) THEN
@@ -148,26 +151,72 @@ BEGIN
             showtime_key := future_showtime_ids[studio_index];
             booking_state := 'PENDING';
             ticket_state := 'RESERVED';
+            seat_row_var := 'A';
+            seat_start := 1;
             deadline := CURRENT_TIMESTAMP + interval '45 minutes';
-        ELSE
+        ELSIF i <= 8 THEN
             showtime_key := later_showtime_ids[studio_index];
             booking_state := CASE WHEN i <= 6 THEN 'CANCELLED' ELSE 'EXPIRED' END;
             ticket_state := booking_state;
+            seat_row_var := 'B';
+            seat_start := 1;
             deadline := CURRENT_TIMESTAMP - interval '1 hour';
+        ELSE
+            showtime_key := future_showtime_ids[studio_index];
+            booking_state := 'PAID';
+            ticket_state := 'ISSUED';
+            seat_row_var := 'A';
+            seat_start := 3;
+            deadline := CURRENT_TIMESTAMP - interval '30 minutes';
         END IF;
         SELECT base_price INTO price FROM showtimes WHERE showtime_id = showtime_key;
         INSERT INTO bookings (booking_code, customer_id, status, total_amount, expires_at, created_at)
         VALUES (code, customer_ids[((i - 1) % 6) + 1], booking_state, price * 2, deadline,
                 CASE WHEN i <= 4 THEN CURRENT_TIMESTAMP ELSE CURRENT_TIMESTAMP - interval '2 hours' END)
         RETURNING booking_id INTO booking_key;
-        FOR j IN 1..2 LOOP
+        FOR j IN seat_start..seat_start + 1 LOOP
             SELECT seat_id INTO seat_key FROM seats
-            WHERE studio_id = studio_key
-              AND seat_row = CASE WHEN i <= 4 THEN 'A' ELSE 'B' END AND seat_number = j;
-            INSERT INTO tickets (booking_id, showtime_id, seat_id, ticket_price, status, created_at)
-            SELECT booking_key, showtime_key, seat_key, price, ticket_state, created_at
+            WHERE studio_id = studio_key AND seat_row = seat_row_var AND seat_number = j;
+            INSERT INTO tickets (
+                booking_id, showtime_id, seat_id, ticket_price, status, created_at, issued_at
+            )
+            SELECT booking_key, showtime_key, seat_key, price, ticket_state, created_at,
+                   CASE WHEN ticket_state = 'ISSUED'
+                        THEN CURRENT_TIMESTAMP - interval '1 hour 55 minutes' END
             FROM bookings WHERE booking_id = booking_key;
         END LOOP;
     END LOOP;
+
+    -- Payment untuk booking PAID agar laporan pendapatan dan rasio terisi. Pencarian
+    -- dilakukan terpisah supaya database yang sudah pernah di-seed tetap mendapat data ini.
+    FOR i IN 9..12 LOOP
+        code := 'DUMMY-BK-' || lpad(i::text, 3, '0');
+        payment_code := 'DUMMY-PAY-' || lpad((i - 8)::text, 3, '0');
+        SELECT booking_id, total_amount INTO booking_key, price
+        FROM bookings WHERE booking_code = code AND status = 'PAID';
+        IF booking_key IS NULL THEN
+            CONTINUE;  -- Status diubah pengguna; jangan menimpa keputusan itu.
+        END IF;
+        INSERT INTO payments (
+            booking_id, provider_reference, payment_method, amount, status, paid_at, created_at
+        ) VALUES (
+            booking_key, payment_code,
+            CASE WHEN i % 2 = 0 THEN 'EWALLET' ELSE 'CARD' END,
+            price, 'SUCCESS',
+            CURRENT_TIMESTAMP - interval '1 hour 50 minutes',
+            CURRENT_TIMESTAMP - interval '1 hour 55 minutes'
+        ) ON CONFLICT DO NOTHING;
+    END LOOP;
+
+    -- Satu percobaan gagal pada booking PENDING agar rasio sukses tidak selalu 100%.
+    SELECT booking_id, total_amount INTO booking_key, price
+    FROM bookings WHERE booking_code = 'DUMMY-BK-001' AND status = 'PENDING';
+    IF booking_key IS NOT NULL THEN
+        INSERT INTO payments (
+            booking_id, provider_reference, payment_method, amount, status, created_at
+        ) VALUES (
+            booking_key, 'DUMMY-PAY-FAIL-001', 'CARD', price, 'FAILED', CURRENT_TIMESTAMP
+        ) ON CONFLICT DO NOTHING;
+    END IF;
 END;
 $$;
