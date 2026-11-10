@@ -601,5 +601,6 @@ diterapkan tidak boleh diedit; SQL fitur berada di `modules/*/repository.py`.
 | [Log kontribusi](docs/CONTRIBUTION_LOG.md) | Bukti perubahan, commit, pengujian, dan review |
 | [Brief proyek](docs/Cinema%20Ticketing%20Management%20System.md) | Target akhir akademik seluruh tim |
 
-Gunakan feature branch dan ajukan PR ke `develop` sesuai workflow tim. `main` menyimpan
-hasil integrasi stabil; penggabungan branch tidak menandakan seluruh fitur tim telah selesai.
+Gunakan feature branch dan ajukan PR ke `main` sesuai workflow tim. `main` menyimpan
+hasil integrasi stabil; penggabungan branch tidak otomatis menandakan review formal tim
+telah selesai. Branch fitur anggota dipertahankan sebagai bukti riwayat kontribusi.

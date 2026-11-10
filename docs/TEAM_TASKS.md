@@ -26,12 +26,14 @@ Path pada tabel dihitung dari `src/cinema_ticketing/`, kecuali `sql/` dan runner
 `scripts/migrate.py`. Setiap anggota juga memiliki tes dan dokumentasi untuk domainnya.
 Ownership direktori tidak berarti anggota lain boleh mengubah kontraknya tanpa koordinasi.
 
-## Progres implementasi — 3 November 2026
+## Riwayat progres — 3 November 2026
+
+*Snapshot historis. Status terkini ada pada bagian 10 November 2026 di bawah.*
 
 Ringkasan ini berdasarkan kode yang telah masuk `main` hingga commit `e05b627`,
-ditambah CLI booking/ticket pada branch `feature/booking-ticket-cli` yang menunggu review.
-Status implementasi dibedakan dari penerimaan/review tim pada checklist masing-masing
-anggota; keberadaan kode di `main` tidak menyatakan seluruh review telah selesai.
+ditambah CLI booking/ticket pada branch `feature/booking-ticket-cli` (kemudian digabung
+melalui PR #6). Status implementasi dibedakan dari penerimaan/review tim pada checklist
+masing-masing anggota; keberadaan kode di `main` tidak menyatakan seluruh review telah selesai.
 
 | Pemilik | Implementasi yang tersedia | Pekerjaan berikutnya |
 |---|---|---|
@@ -51,7 +53,8 @@ retry, rollback, serta laporan pada data bersama. CLI kini mencakup `customer`, 
 `cinema_ticketing_yusep_test` menghasilkan **374 passed** setelah penambahan CLI booking/ticket.
 Tanpa `TEST_DATABASE_URL`, integration test dilewati. `ruff check .` dan
 `ruff format --check .` lolos.
-Suite ini belum membuktikan mutasi payment atau reporting yang belum diimplementasikan.
+Pada snapshot ini, suite belum membuktikan mutasi payment atau reporting; keduanya
+dibuktikan pada verifikasi 10 November 2026 di bagian berikutnya.
 
 ## Progres implementasi — 10 November 2026
 

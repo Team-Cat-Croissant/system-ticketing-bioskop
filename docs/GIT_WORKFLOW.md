@@ -17,8 +17,11 @@ untuk ditinjau tanpa mengubah branch stabil.
 
 Branch integrasi `develop` tidak digunakan pada pelaksanaan proyek ini. PR fitur booking
 dan payment telah digabung langsung ke `main` setelah pemeriksaan; riwayatnya tercatat di
-[log kontribusi](CONTRIBUTION_LOG.md). Aturan di dokumen ini tidak mengaktifkan proteksi
-GitHub secara otomatis.
+[log kontribusi](CONTRIBUTION_LOG.md). Branch fitur keempat anggota
+(`feature/customer-management`, `feature/cinema-showtime`, `feature/booking-ticket`,
+`feature/payment-reporting`) dipertahankan di remote sebagai bukti riwayat kontribusi dan
+tidak dihapus setelah merge. Aturan di dokumen ini tidak mengaktifkan proteksi GitHub
+secara otomatis.
 
 ## Aturan PR
 

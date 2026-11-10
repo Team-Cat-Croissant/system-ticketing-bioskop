@@ -232,8 +232,6 @@ Acuan rinci: [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
 Branch utama:
 
 - `main` — Versi aplikasi stabil.
-- `develop` — Integrasi pengembangan.
-
 Feature branch:
 
 - `feature/customer-management` — Yusep
@@ -241,9 +239,11 @@ Feature branch:
 - `feature/booking-ticket` — Adam
 - `feature/payment-reporting` — Dimas
 
-Tidak ada push langsung ke `main`/`develop`. Seluruh perubahan fitur melalui Pull Request
-ke `develop`, lolos tes, dan ditinjau minimal satu anggota lain sebelum digabung.
-Yusep mengoordinasikan integrasi. Pengaturan proteksi branch perlu diaktifkan admin repository.
+Tidak ada push langsung ke `main`. Seluruh perubahan fitur melalui Pull Request ke `main`,
+lolos tes, dan ditinjau minimal satu anggota lain sebelum digabung. Branch `develop`
+tidak digunakan pada pelaksanaan proyek ini. Yusep mengoordinasikan integrasi. Branch
+fitur anggota dipertahankan sebagai bukti riwayat kontribusi. Pengaturan proteksi branch
+perlu diaktifkan admin repository.
 
 Perubahan database wajib menggunakan file migrasi SQL berurutan yang dijalankan melalui runner Python. File migrasi yang sudah diterapkan tidak boleh diubah. Anggota tidak boleh mengubah skema utama secara sepihak tanpa koordinasi.
 

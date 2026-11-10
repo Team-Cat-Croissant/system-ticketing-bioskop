@@ -121,6 +121,10 @@ kolom tersebut adalah pekerjaan skema tersendiri yang perlu disepakati pemilik d
 
 ## Status baseline sebelum revisi desain
 
+*Tabel ini adalah snapshot sebelum revisi desain dan tidak mencerminkan status terkini.
+Status implementasi sekarang ada di [TEAM_TASKS.md](TEAM_TASKS.md) bagian 10 November 2026
+serta [CONTRIBUTION_LOG.md](CONTRIBUTION_LOG.md).*
+
 | Bagian | Yang sudah ada | Yang belum dibuktikan selesai |
 |---|---|---|
 | Infrastruktur | Settings, koneksi, transaction context, CLI check, migration, seed, CI | Review/finalisasi anggota sesuai pembagian tugas |

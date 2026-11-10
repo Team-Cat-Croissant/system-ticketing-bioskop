@@ -1,9 +1,11 @@
 # Customer & Profile — Yusep
 
-Implementasi berada di branch `feature/customer-management`. Modul ini dapat digunakan
-tanpa menunggu service cinema, booking, atau payment. Bukti commit tersedia pada
-[branch fitur](https://github.com/Team-Cat-Croissant/system-ticketing-bioskop/commits/feature/customer-management).
-PR dan review tim belum dilakukan; checklist penerimaan tim tetap menunggu bukti tersebut.
+Implementasi berada di branch `feature/customer-management` dan telah digabungkan ke
+`main`. Modul ini dapat digunakan tanpa menunggu service cinema, booking, atau payment.
+Riwayat commit tetap tersedia pada
+[branch fitur](https://github.com/Team-Cat-Croissant/system-ticketing-bioskop/commits/feature/customer-management)
+sebagai bukti kontribusi. Review formal tim belum tercatat di
+[log kontribusi](CONTRIBUTION_LOG.md).
 
 ## Menjalankan demo
 
@@ -223,11 +225,14 @@ Fondasi konfigurasi, koneksi/transaksi, runner migration, dan constraint yang su
 ditinjau melalui kode dan suite tes penuh; tidak ada perubahan pada kontrak bersama atau
 file migration lama.
 
-## Integrasi yang masih perlu dikerjakan bersama
+## Batas integrasi dengan domain lain
 
-Adam perlu menggunakan nilai `is_active` saat memvalidasi reservasi dan menyepakati
-perilaku ketika penonaktifan customer terjadi bersamaan dengan reservasi. Penonaktifan
-di modul customer sendiri tidak membatalkan booking lama atau mengubah payment/tiket.
+`BookingService` sudah memvalidasi `customers.is_active` sebelum membuat reservasi dan
+menolak pelanggan nonaktif. Penonaktifan di modul customer sendiri tidak membatalkan
+booking lama atau mengubah payment/tiket. Perilaku ini diuji pada
+[integration test booking](../tests/integration/test_bookings.py).
 
-Nomor migration berikutnya, kontrak lintas domain, review PR, merge ke `develop`, dan
-pengujian alur reservasi/pembayaran bersama tetap perlu dikoordinasikan tim.
+Perubahan nomor migration, kontrak lintas domain, dan review PR tetap dikoordinasikan
+melalui [workflow Git](GIT_WORKFLOW.md) serta dicatat di
+[log kontribusi](CONTRIBUTION_LOG.md). Penggabungan fitur dilakukan ke `main`; branch
+fitur dipertahankan sebagai bukti kontribusi.
