@@ -26,23 +26,71 @@ Path pada tabel dihitung dari `src/cinema_ticketing/`, kecuali `sql/` dan runner
 `scripts/migrate.py`. Setiap anggota juga memiliki tes dan dokumentasi untuk domainnya.
 Ownership direktori tidak berarti anggota lain boleh mengubah kontraknya tanpa koordinasi.
 
+## Riwayat progres — 3 November 2026
+
+*Snapshot historis. Status terkini ada pada bagian 10 November 2026 di bawah.*
+
+Ringkasan ini berdasarkan kode yang telah masuk `main` hingga commit `e05b627`,
+ditambah CLI booking/ticket pada branch `feature/booking-ticket-cli` (kemudian digabung
+melalui PR #6). Status implementasi dibedakan dari penerimaan/review tim pada checklist
+masing-masing anggota; keberadaan kode di `main` tidak menyatakan seluruh review telah selesai.
+
+| Pemilik | Implementasi yang tersedia | Pekerjaan berikutnya |
+|---|---|---|
+| Yusep | Core/config, koneksi dan transaksi PostgreSQL, runner migration; CRUD customer/profile, pencarian/detail, aktif/nonaktif, validasi, transaksi gabungan, CLI, tes, dan demo | Finalisasi penerimaan/review tim dan koordinasi integrasi akhir |
+| Falih | Cinema/studio/seat, denah kursi, movie/showtime, harga/durasi, validasi bentrok jadwal, ketersediaan kursi; CLI dan tes domain | Review tim serta regresi integrasi dengan booking/payment |
+| Adam | Reservasi multi-kursi, snapshot harga, cancel/expiry, proteksi double booking, kontrak `mark_paid`, tes rollback/concurrency; CLI booking/ticket ditambahkan Yusep pada branch integrasi | Review CLI booking/ticket; kontrak `mark_paid` sudah dipakai PaymentService |
+| Dimas | Simulasi payment sukses/gagal, validasi nominal/metode/referensi, retry dan riwayat, transaksi atomik payment→booking→tiket, trigger nominal, empat laporan agregasi, CLI payment/report, tes, demo, dan dokumentasi | Review tim formal dan demonstrasi integrasi end-to-end |
+
+Alur pemesanan sampai pembayaran dan laporan telah tersambung dan digabungkan ke `main`
+(commit `5a59b92`) menggunakan `BookingService.mark_paid` dengan koneksi transaksi yang
+sama. Demonstrasi end-to-end tersedia melalui `python -m scripts.demo_payment_report`.
+Prioritas berikutnya adalah review tim formal dan demonstrasi skenario sukses, gagal,
+retry, rollback, serta laporan pada data bersama. CLI kini mencakup `customer`, `profile`,
+`cinema`, `studio`, `seat`, `movie`, `showtime`, `booking`, `ticket`, `payment`, dan `report`.
+
+**Verifikasi 3 November 2026:** `pytest -q` dengan PostgreSQL pada database terpisah
+`cinema_ticketing_yusep_test` menghasilkan **374 passed** setelah penambahan CLI booking/ticket.
+Tanpa `TEST_DATABASE_URL`, integration test dilewati. `ruff check .` dan
+`ruff format --check .` lolos.
+Pada snapshot ini, suite belum membuktikan mutasi payment atau reporting; keduanya
+dibuktikan pada verifikasi 10 November 2026 di bagian berikutnya.
+
+## Progres implementasi — 10 November 2026
+
+Domain Payment & Reporting telah digabungkan ke `main` pada commit `5a59b92`.
+Implementasi mencakup simulasi payment sukses/gagal, retry dan riwayat, satu payment
+`SUCCESS` per booking, transaksi atomik payment → booking → tiket, trigger nominal payment,
+empat laporan agregasi, CLI `payment`/`report`, tes trigger dan concurrency, demo
+end-to-end, serta dokumentasi. Detail API, aturan, SQL, dan bukti pengujian ada di
+[PAYMENTS.md](PAYMENTS.md). Penerimaan/review formal tim tetap dicatat di
+[log kontribusi](CONTRIBUTION_LOG.md).
+
+**Verifikasi 10 November 2026:** `pytest -q` dengan database PostgreSQL terpisah
+`cinema_ticketing_dimas_test` menghasilkan **467 passed**; `ruff check .` dan
+`ruff format --check .` lolos. Suite kini membuktikan mutasi payment, rollback,
+trigger nominal melalui INSERT langsung, payment bersamaan, dan agregasi laporan,
+bukan hanya pembacaan data.
+
 ## Yusep — Core System & Customer Management
 
 **Batas kerja:** infrastruktur bersama dan domain pelanggan. Koordinator integrasi
 meninjau hubungan antarmodul; pemilik domain lain tetap menulis implementasinya sendiri.
 
-- [ ] Meninjau dan memfinalkan struktur project, konfigurasi, exception, dan enum bersama.
-- [ ] Memfinalkan koneksi PostgreSQL dan batas transaksi psycopg.
-- [ ] Memfinalkan runner serta prosedur migration SQL pada schema `system_ticketing_bioskop`.
-- [ ] Melengkapi CRUD customer dan profile, pencarian, detail, dan penonaktifan pelanggan.
-- [ ] Menetapkan validasi username, email, telepon, dan data profile.
-- [ ] Memastikan aturan customer 1 ↔ 0..1 profile melalui FK, UNIQUE, dan transaksi yang sesuai.
-- [ ] Menulis unit test dan integration test untuk domain pelanggan dan fondasi terkait.
-- [ ] Mengoordinasikan kontrak bersama, urutan migration, review integrasi, dan konflik Git.
+- [x] Meninjau dan memfinalkan struktur project, konfigurasi, exception, dan enum bersama.
+- [x] Memfinalkan koneksi PostgreSQL dan batas transaksi psycopg.
+- [x] Memfinalkan runner serta prosedur migration SQL pada schema `system_ticketing_bioskop`.
+- [x] Melengkapi CRUD customer dan profile, pencarian, detail, dan penonaktifan pelanggan.
+- [x] Menetapkan validasi username, email, telepon, dan data profile.
+- [x] Memastikan aturan customer 1 ↔ 0..1 profile melalui FK, UNIQUE, dan transaksi yang sesuai.
+- [x] Menulis unit test dan integration test untuk domain pelanggan dan fondasi terkait.
+- [x] Mengoordinasikan kontrak bersama, urutan migration, review integrasi, dan konflik Git.
 
 **Deliverables:** fondasi yang telah ditinjau, customer/profile service dan repository,
-migration terkait, tes domain, serta catatan kontribusi Yusep. Contoh create/list pelanggan
-yang telah ada dalam baseline belum mewakili CRUD lengkap atau pekerjaan Yusep yang selesai.
+migration terkait, tes domain, serta catatan kontribusi Yusep. Implementasi telah tersedia
+di `main`; bukti review formal dan hasil penerimaan tim dicatat di
+[log kontribusi](CONTRIBUTION_LOG.md). Coretan baseline awal tidak lagi mewakili kondisi
+sekarang karena CRUD customer/profile sudah lengkap.
 
 **Pembaruan implementasi lokal, 26 Oktober 2026:** CRUD customer/profile, pencarian/detail,
 aktif/nonaktif, validasi, transaksi gabungan, tes domain, dan demo telah tersedia pada
@@ -56,13 +104,13 @@ tanpa mengubah migration lama atau mengimplementasikan domain anggota lain.
 
 ## Falih — Cinema, Movie & Showtime Management
 
-- [ ] Melengkapi CRUD cinema, studio, seat, movie, dan showtime.
-- [ ] Mengelola posisi/kelas kursi dan menghasilkan data denah studio.
-- [ ] Menetapkan harga dasar tiket, durasi film, dan status jadwal.
-- [ ] Menulis validasi bentrok jadwal serta penanganan error constraint dari database.
-- [ ] Menyediakan query ketersediaan kursi per jadwal; status tiket dibaca dari domain Adam.
-- [ ] Menyediakan data film, studio, jadwal, kursi, dan harga yang dibutuhkan reservasi.
-- [ ] Menulis unit test dan integration test terkait jadwal, kursi, serta constraint domain.
+- [x] Melengkapi CRUD cinema, studio, seat, movie, dan showtime.
+- [x] Mengelola posisi/kelas kursi dan menghasilkan data denah studio.
+- [x] Menetapkan harga dasar tiket, durasi film, dan status jadwal.
+- [x] Menulis validasi bentrok jadwal serta penanganan error constraint dari database.
+- [x] Menyediakan query ketersediaan kursi per jadwal; status tiket dibaca dari domain Adam.
+- [x] Menyediakan data film, studio, jadwal, kursi, dan harga yang dibutuhkan reservasi.
+- [x] Menulis unit test dan integration test terkait jadwal, kursi, serta constraint domain.
 
 **Deliverables:** cinema/movie/showtime services, repository dengan SQL eksplisit,
 validasi bisnis, tes domain, dan catatan kontribusi Falih.
@@ -75,7 +123,7 @@ validasi bisnis, tes domain, dan catatan kontribusi Falih.
 - [x] Membuat kode booking unik dan tiket berstatus `RESERVED` secara atomik.
 - [x] Membatalkan serta mengakhiri masa reservasi; booking dan tiket berubah bersama.
 - [x] Menangani konflik kursi, rollback multi-kursi, dan upaya reservasi bersamaan.
-- [ ] Menyepakati kontrak perubahan status booking/tiket bersama Dimas (implementasi mark_paid telah siap, menunggu konfirmasi Dimas di PR #3).
+- [x] Menyepakati kontrak perubahan status booking/tiket bersama Dimas (implementasi `mark_paid` dipakai PaymentService pada branch `feature/payment-reporting`).
 - [x] Menulis booking/ticket unit test, concurrent booking test, dan rollback test.
 
 **Deliverables:** booking/ticket services, repository, aturan reservasi, bukti ACID,
@@ -83,18 +131,20 @@ tes concurrency/rollback, dan catatan kontribusi Adam.
 
 ## Dimas — Payment & Reporting
 
-- [ ] Membuat simulasi pembayaran berhasil/gagal dan memvalidasi nominal.
-- [ ] Mencatat beberapa percobaan pembayaran serta query riwayat transaksi.
-- [ ] Memperbarui payment, booking, dan tiket secara atomik ketika pembayaran berhasil.
-- [ ] Menangani retry, booking tidak valid/expired, serta batas satu payment `SUCCESS`.
-- [ ] Menghasilkan laporan pendapatan, tiket per film, okupansi, dan rasio keberhasilan payment.
-- [ ] Menulis SQL JOIN, subquery, dan agregasi yang digunakan service laporan.
-- [ ] Meninjau/melengkapi trigger atau stored procedure melalui migration baru yang disepakati.
-- [ ] Menulis payment/report unit test, integration test, dan bukti rollback pembayaran.
+- [x] Membuat simulasi pembayaran berhasil/gagal dan memvalidasi nominal.
+- [x] Mencatat beberapa percobaan pembayaran serta query riwayat transaksi.
+- [x] Memperbarui payment, booking, dan tiket secara atomik ketika pembayaran berhasil.
+- [x] Menangani retry, booking tidak valid/expired, serta batas satu payment `SUCCESS`.
+- [x] Menghasilkan laporan pendapatan, tiket per film, okupansi, dan rasio keberhasilan payment.
+- [x] Menulis SQL JOIN, subquery, dan agregasi yang digunakan service laporan.
+- [x] Meninjau/melengkapi trigger atau stored procedure melalui migration baru yang disepakati.
+- [x] Menulis payment/report unit test, integration test, dan bukti rollback pembayaran.
 
 **Deliverables:** payment/report services, repository/query laporan, migration SQL terkait,
-tes pembayaran/laporan, dan catatan kontribusi Dimas. Contoh query dan trigger dalam baseline
-merupakan bahan awal yang perlu ditinjau, bukan pengganti deliverable anggota.
+tes pembayaran/laporan, demo end-to-end, dan catatan kontribusi Dimas. Implementasi, aturan
+bisnis, SQL, dan bukti pengujian dijelaskan di [PAYMENTS.md](PAYMENTS.md). Checklist ini
+menandai implementasi yang telah digabungkan ke `main`; penerimaan akhir tetap menunggu
+review tim formal.
 
 ## Batas lintas domain
 

@@ -50,16 +50,26 @@ Runner membuat schema jika belum ada, mengatur `search_path`, lalu menjalankan:
    bekerja saat dipanggil dari database client dengan `search_path` berbeda.
 4. `0004_align_final_erd.sql`: nama PK/kolom, tipe data, status, serta aturan integritas
    disesuaikan dengan `docs/ERD_Final_Sistem_Ticketing_Bioskop.drawio`.
+5. `0005_payment_amount_guard.sql`: function dan trigger yang memastikan nominal payment
+   sama dengan total booking.
+6. `0006_payment_guard_update_lock.sql`: trigger nominal mengunci booking dengan
+   `FOR UPDATE` agar dua payment SUCCESS bersamaan tidak deadlock.
 
 Tabel `system_ticketing_bioskop.schema_migrations` mencatat file dan checksum. Menjalankan
 ulang perintah yang sama tidak membuat ulang tabel. Satu batch gagal akan di-rollback.
-File migration 0001 dan 0002 tetap seperti versi sebelumnya untuk menjaga checksum.
+File migration yang sudah diterapkan tidak boleh diubah; perubahan aturan dibuat sebagai
+file bernomor berikutnya agar checksum tetap valid.
 
 Data demo bersifat opsional:
 
 ```bash
 python -m scripts.seed
+python -m scripts.seed_dummy
 ```
+
+`seed_dummy` mengisi dataset laporan progres (customer, bioskop, jadwal, booking, tiket,
+dan payment) secara atomik dan idempotent; rinciannya ada di
+[panduan data dummy](DUMMY_DATA.md).
 
 ## Memeriksa tabel dan relasi
 
@@ -103,7 +113,7 @@ ERD tidak merinci nilai status jadwal; implementasi memakai `SCHEDULED/CANCELLED
 Aturan database mencakup satu jadwal per booking, satu payment SUCCESS per booking,
 kursi aktif tidak ganda, studio kursi sesuai jadwal, dan larangan bentrok jadwal satu studio.
 
-Perubahan selanjutnya ditambahkan melalui file berikutnya, misalnya `0005_add_movie_language.sql`.
+Perubahan selanjutnya ditambahkan melalui file berikutnya, misalnya `0007_add_movie_language.sql`.
 Jika memakai data versi lama, username harus unik, booking_code paling panjang 24 karakter,
 dan jadwal tidak boleh bertabrakan. Konflik data membuat migration gagal dan di-rollback;
 runner tidak memotong data atau menghapus record otomatis.

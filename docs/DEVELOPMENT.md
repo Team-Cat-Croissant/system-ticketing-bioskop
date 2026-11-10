@@ -81,7 +81,8 @@ tambahan tidak dihapus oleh migration, tetapi query aplikasi mengikuti ERD final
 - Abstraction: `Repository` mendefinisikan kontrak abstract base class.
 - Inheritance: repository fitur mewarisi `SQLRepository`; service fitur mewarisi `ReadService`.
 - Polymorphism: implementasi repository diganti melalui `repository_type` pada service.
-  Variasi payment processor masih menjadi tugas modul pembayaran.
+  `PaymentService` memakai satu simulasi processor internal; integrasi processor eksternal
+  tidak termasuk cakupan implementasi proyek ini.
 
 Dataclass tidak menggantikan aturan bisnis. Service tetap menjadi tempat validasi,
 perhitungan, transisi status, dan orchestration transaksi.

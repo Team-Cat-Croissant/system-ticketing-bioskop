@@ -10,11 +10,18 @@ Revisi desain ini tidak menambah operasi bisnis, query fitur, migration, trigger
 atau script demonstrasi milik anggota. Implementasi yang sudah ada berasal dari baseline
 sebelumnya. [Pembagian tugas](TEAM_TASKS.md) adalah backlog anggota, bukan klaim fitur selesai.
 
-Pembaruan setelah revisi desain: implementasi lokal domain customer/profile milik Yusep
-telah tersedia, termasuk CRUD, detail JOIN, pencarian, aktif/nonaktif, dan transaksi
-gabungan serta argumen CLI. Lihat [CUSTOMERS.md](CUSTOMERS.md) untuk kontrak, demo, hasil 169 tes, dan pekerjaan
-integrasi yang tersisa. Tabel baseline di bawah tetap mencatat kondisi sebelum implementasi
-tersebut; perubahan customer/profile masih menunggu PR dan review tim.
+Pembaruan setelah revisi desain: domain customer/profile milik Yusep telah digabungkan ke
+`main`, termasuk CRUD, detail JOIN, pencarian, aktif/nonaktif, transaksi gabungan, serta
+argumen CLI. Lihat [CUSTOMERS.md](CUSTOMERS.md) untuk kontrak, demo, bukti pengujian, dan
+pekerjaan integrasi yang tersisa. Tabel baseline di bawah tetap mencatat kondisi sebelum
+implementasi tersebut; bukti review formal dicatat di
+[log kontribusi](CONTRIBUTION_LOG.md).
+
+Pembaruan setelah revisi desain: domain payment/reporting milik Dimas telah digabungkan ke
+`main` pada commit `5a59b92`, termasuk simulasi payment, transaksi atomik
+payment→booking→tiket, trigger nominal, empat laporan agregasi, CLI `payment`/`report`,
+serta demo end-to-end. Lihat [PAYMENTS.md](PAYMENTS.md) untuk kontrak, SQL, dan bukti
+pengujian; penerimaan/review formal tim dicatat di [log kontribusi](CONTRIBUTION_LOG.md).
 
 ## Alur pemanggilan
 
@@ -113,6 +120,10 @@ Kolom teknis/legacy dari baseline tetap dipertahankan oleh migration sebelumnya.
 kolom tersebut adalah pekerjaan skema tersendiri yang perlu disepakati pemilik domain.
 
 ## Status baseline sebelum revisi desain
+
+*Tabel ini adalah snapshot sebelum revisi desain dan tidak mencerminkan status terkini.
+Status implementasi sekarang ada di [TEAM_TASKS.md](TEAM_TASKS.md) bagian 10 November 2026
+serta [CONTRIBUTION_LOG.md](CONTRIBUTION_LOG.md).*
 
 | Bagian | Yang sudah ada | Yang belum dibuktikan selesai |
 |---|---|---|

@@ -9,9 +9,15 @@ detail customer beserta profile, aktif/nonaktif pelanggan, serta create/update g
 dalam satu transaksi. Implementasi customer/profile telah digabungkan ke `main` bersama
 perubahan cinema/studio/seat dan booking/ticket.
 
-Service cinema/studio/seat serta reservasi, pembatalan, expiry, dan kontrak status booking/ticket
-sudah tersedia melalui API Python. Modul movie/showtime, payment, dan reporting masih perlu
-dilengkapi pemilik domain. CLI saat ini menyediakan operasi **customer dan profile**.
+Service cinema/studio/seat, movie/showtime, reservasi, pembatalan, expiry, serta kontrak
+status booking/ticket sudah tersedia melalui API Python. CLI menyediakan operasi
+**customer, profile, cinema, studio, seat, movie, showtime, booking, ticket, payment,
+dan report**. Simulasi pembayaran sukses/gagal, retry, riwayat percobaan, transaksi atomik
+payment → booking → ticket, serta laporan pendapatan/tiket/okupansi/payment sudah
+tersedia. Lihat [panduan payment dan laporan](docs/PAYMENTS.md).
+
+Status implementasi per domain dan pekerjaan berikutnya tersedia di
+[ringkasan progres tim per 10 November 2026](docs/TEAM_TASKS.md#progres-implementasi--10-november-2026).
 
 - [Instalasi dan konfigurasi](#instalasi-dan-konfigurasi)
 - [Demo tanpa menyimpan data](#demo-tanpa-menyimpan-data)
@@ -105,6 +111,20 @@ Seed bersifat opsional, berisi customer `demo`, cinema/studio, kursi, dan film c
 python -m scripts.seed
 ```
 
+Untuk data dummy laporan progres yang mencakup master data, jadwal, booking, tiket,
+payment, dan contoh agregasi laporan:
+
+```bash
+python -m scripts.seed_dummy
+```
+
+Dataset berisi 8 customer, 6 profile, 2 bioskop, 4 studio, 96 kursi, 4 film, 12 jadwal,
+12 booking, 24 tiket, dan 5 payment. Empat booking berstatus PAID dengan payment SUCCESS dan
+tiket ISSUED, empat PENDING dengan tiket RESERVED, dua CANCELLED, dua EXPIRED, dan satu
+payment FAILED pada booking PENDING. Aman dijalankan ulang tanpa menggandakan data atau
+mengembalikan perubahan data/status. Rincian dan query untuk melihatnya tersedia di
+[panduan data dummy](docs/DUMMY_DATA.md).
+
 Lihat [panduan migration](docs/MIGRATIONS.md) untuk instalasi lama, adopsi Alembic,
 pemeriksaan schema, dan konfigurasi database tes.
 
@@ -114,11 +134,13 @@ Setelah instalasi dan migration, jalankan:
 
 ```bash
 python -m scripts.demo_customers
+python -m scripts.demo_payment_report
 ```
 
-Demo menjalankan create/update customer dan profile, pencarian, aktif/nonaktif,
-penolakan profile ganda, serta penghapusan. Seluruh perubahan demo di-rollback saat
-selesai; nomor sequence PostgreSQL dapat tetap bertambah.
+Demo customer menjalankan create/update customer dan profile, pencarian, aktif/nonaktif,
+penolakan profile ganda, serta penghapusan. Demo payment/report menjalankan reservasi,
+payment sukses, payment gagal, retry, dan keempat laporan. Seluruh perubahan demo
+di-rollback saat selesai; nomor sequence PostgreSQL dapat tetap bertambah.
 
 ## Contoh penggunaan
 
@@ -265,6 +287,108 @@ python -m cinema_ticketing customer delete --customer-id 2
 profile dalam satu transaksi. Customer yang memiliki riwayat booking tidak dapat dihapus;
 gunakan `deactivate` untuk menonaktifkannya sambil mempertahankan histori.
 
+### 7. Kelola bioskop, studio, dan denah kursi
+
+```bash
+# Tambah cabang bioskop baru
+python -m cinema_ticketing cinema create --name "Grand Mall Cinema" --address "Jl. Boulevard No. 1" --city "Jakarta"
+
+# Tambah studio di bioskop (cinema ID: 1)
+python -m cinema_ticketing studio create --cinema-id 1 --studio-name "Studio 1" --studio-type "IMAX"
+
+# Buat denah kursi otomatis baris A sampai D, masing-masing 10 kursi
+python -m cinema_ticketing seat generate --studio-id 1 --rows "A-D" --seats-per-row 10 --seat-class "REGULAR"
+
+# Tampilkan struktur denah kursi studio
+python -m cinema_ticketing studio layout --studio-id 1
+
+# Nonaktifkan bioskop (cascade soft-delete: bioskop, seluruh studio, dan kursinya nonaktif bersama)
+python -m cinema_ticketing cinema deactivate --cinema-id 1
+```
+
+### 8. Kelola katalog film, jadwal tayang, dan ketersediaan kursi
+
+```bash
+# Tambah film baru ke katalog
+python -m cinema_ticketing movie create --title "Inception" --duration-minutes 148 --genre "Sci-Fi" --age-rating "13+"
+
+# Cari film aktif berdasarkan judul
+python -m cinema_ticketing movie list --search "Inception"
+
+# Buat jadwal tayang (ends_at otomatis dihitung: starts_at + 148 menit)
+python -m cinema_ticketing showtime create \
+  --movie-id 1 \
+  --studio-id 1 \
+  --starts-at "2026-12-01T14:00:00+07:00" \
+  --base-price 50000
+
+# Lihat ketersediaan kursi real-time jadwal (is_reserved berdasarkan tiket aktif)
+python -m cinema_ticketing showtime availability --showtime-id 1
+
+# Batalkan jadwal penayangan (otomatis membebaskan slot waktu studio)
+python -m cinema_ticketing showtime cancel --showtime-id 1
+```
+
+### 9. Reservasi booking dan lihat tiket
+
+Gunakan ID customer aktif, jadwal mendatang, dan kursi aktif dari studio jadwal yang sama.
+Ganti ID contoh dengan hasil perintah sebelumnya:
+
+```bash
+python -m cinema_ticketing booking create \
+  --customer-id 1 --showtime-id 1 --seat-ids 1 2 --expires-in-minutes 15
+python -m cinema_ticketing booking detail --booking-id 1
+python -m cinema_ticketing booking list --customer-id 1 --limit 20 --offset 0
+python -m cinema_ticketing ticket list-by-booking --booking-id 1
+python -m cinema_ticketing ticket list-by-showtime --showtime-id 1
+python -m cinema_ticketing booking validate-payable --booking-id 1
+python -m cinema_ticketing booking cancel --booking-id 1
+python -m cinema_ticketing booking expire-stale --limit 100
+```
+
+Reservasi membuat booking `PENDING` dan tiket `RESERVED` dalam satu transaksi, maksimal
+10 kursi unik. Durasi hold 1–60 menit (default 15). Kode booking dibuat otomatis atau
+ditetapkan lewat `--booking-code`; gunakan `booking find-code --booking-code KODE` untuk
+mencarinya. `cancel` membebaskan kursi. `expire` dan `expire-stale` hanya mengakhiri
+reservasi yang batas waktunya sudah lewat berdasarkan waktu saat ini.
+`expire-stale` menghasilkan JSON `{"expired_count": N}` dan memproses maksimal `--limit`
+booking per pemanggilan; jalankan berkala sesuai kebutuhan.
+
+`validate-payable` hanya memeriksa kelayakan pembayaran. Proses pembayaran dilakukan oleh
+modul `payment`, dan daftar tiket mencakup seluruh status; gunakan
+`showtime availability` untuk memeriksa kursi tersedia. Lihat [panduan booking](docs/BOOKINGS.md).
+
+### Payment dan laporan
+
+```bash
+# Simulasikan pembayaran sukses; nominal wajib sama dengan total booking.
+python -m cinema_ticketing payment process \
+  --booking-id 1 --amount 100000 --method CARD --result success
+# Simulasikan kegagalan, lalu periksa riwayat untuk retry.
+python -m cinema_ticketing payment process \
+  --booking-id 1 --amount 100000 --method CARD --result failed
+python -m cinema_ticketing payment history --booking-id 1
+python -m cinema_ticketing payment get --payment-id 1
+python -m cinema_ticketing payment list --limit 20
+
+# Laporan memakai rentang waktu ISO-8601 dengan timezone.
+python -m cinema_ticketing report revenue \
+  --from 2026-11-01T00:00:00+07:00 --to 2026-12-01T00:00:00+07:00
+python -m cinema_ticketing report tickets \
+  --from 2026-11-01T00:00:00+07:00 --to 2026-12-01T00:00:00+07:00
+python -m cinema_ticketing report occupancy \
+  --from 2026-11-01T00:00:00+07:00 --to 2026-12-01T00:00:00+07:00
+python -m cinema_ticketing report payment-success \
+  --from 2026-11-01T00:00:00+07:00 --to 2026-12-01T00:00:00+07:00
+```
+
+Pembayaran sukses menulis satu payment `SUCCESS` dan mengubah booking menjadi `PAID`
+serta seluruh tiket menjadi `ISSUED` dalam transaksi yang sama. Percobaan gagal hanya
+mencatat payment `FAILED` sehingga booking tetap `PENDING` dan dapat di-retry. Satu booking
+hanya boleh memiliki satu payment `SUCCESS`. Nominal harus sama dengan `total_amount`
+booking; aturan ini dijaga service dan trigger database. Detail API, laporan, dan bukti
+pengujian ada di [panduan payment](docs/PAYMENTS.md).
+
 ## Daftar seluruh action CLI
 
 Tambahkan awalan `python -m cinema_ticketing` sebelum modul dan action pada tabel berikut.
@@ -289,6 +413,53 @@ Notasi `[]` menunjukkan argumen opsional; tanda tersebut tidak diketik di termin
 | `profile get` | `--customer-id ID` |
 | `profile update` | `--customer-id ID`, ditambah field profile opsional |
 | `profile delete` | `--customer-id ID` |
+| `cinema create` | `--name NAME --address ADDRESS [--city CITY]` |
+| `cinema list` | `[--city CITY] [--limit 100] [--offset 0]` |
+| `cinema get` | `--cinema-id ID` |
+| `cinema update` | `--cinema-id ID [--name NAME] [--address ADDRESS] [--city CITY]` |
+| `cinema deactivate` | `--cinema-id ID` (cascade soft-delete) |
+| `studio create` | `--cinema-id ID --studio-name NAME [--studio-type REGULAR]` |
+| `studio list` | `--cinema-id ID [--active true|all]` |
+| `studio get` | `--studio-id ID` |
+| `studio update` | `--studio-id ID [--studio-name NAME] [--studio-type TYPE]` |
+| `studio deactivate` | `--studio-id ID` |
+| `studio layout` | `--studio-id ID` |
+| `seat create` | `--studio-id ID --seat-row ROW --seat-number NUMBER [--seat-class REGULAR]` |
+| `seat generate` | `--studio-id ID --rows RANGE_OR_LIST --seats-per-row NUMBER [--seat-class REGULAR]` |
+| `seat list` | `--studio-id ID [--active true|all]` |
+| `seat deactivate` | `--seat-id ID` |
+| `movie create` | `--title TITLE --duration-minutes MINS [--genre GENRE] [--age-rating SU]` |
+| `movie list` | `[--genre GENRE] [--search QUERY] [--limit 100] [--offset 0]` |
+| `movie get` | `--movie-id ID` |
+| `movie update` | `--movie-id ID [--title TITLE] [--duration-minutes MINS] [--genre GENRE] [--age-rating RATING]` |
+| `movie deactivate` | `--movie-id ID` (soft-delete & batalkan jadwal mendatang) |
+| `showtime create` | `--movie-id ID --studio-id ID --starts-at ISO_DATETIME --base-price PRICE [--ends-at ISO_DATETIME]` |
+| `showtime list` | `[--movie-id ID] [--studio-id ID] [--limit 100] [--offset 0]` |
+| `showtime get` | `--showtime-id ID` |
+| `showtime cancel` | `--showtime-id ID` |
+| `showtime complete` | `--showtime-id ID` |
+| `showtime availability` | `--showtime-id ID` |
+| `booking create` | `--customer-id ID --showtime-id ID --seat-ids ID [ID ...] [--expires-in-minutes 15] [--booking-code CODE]` |
+| `booking list` | `[--customer-id ID] [--limit 100] [--offset 0]` |
+| `booking get` | `--booking-id ID` |
+| `booking detail` | `--booking-id ID` |
+| `booking find-code` | `--booking-code CODE` |
+| `booking cancel` | `--booking-id ID` |
+| `booking expire` | `--booking-id ID` |
+| `booking expire-stale` | `[--limit 100]` |
+| `booking validate-payable` | `--booking-id ID` |
+| `ticket get` | `--ticket-id ID` |
+| `ticket list` | `[--limit 100] [--offset 0]` |
+| `ticket list-by-booking` | `--booking-id ID` |
+| `ticket list-by-showtime` | `--showtime-id ID` |
+| `payment process` | `--booking-id ID --amount NOMINAL --method METHOD [--reference REF] [--result success|failed] [--paid-at ISO_DATETIME]` |
+| `payment get` | `--payment-id ID` |
+| `payment list` | `[--limit 100] [--offset 0]` |
+| `payment history` | `--booking-id ID [--limit 100] [--offset 0]` |
+| `report revenue` | `--from ISO_DATETIME --to ISO_DATETIME` |
+| `report tickets` | `--from ISO_DATETIME --to ISO_DATETIME` |
+| `report occupancy` | `--from ISO_DATETIME --to ISO_DATETIME` |
+| `report payment-success` | `--from ISO_DATETIME --to ISO_DATETIME` |
 
 Field profile opsional: `--full-name TEXT`, `--description TEXT`, `--about TEXT`.
 Untuk bantuan setiap modul atau action:
@@ -299,6 +470,19 @@ python -m cinema_ticketing customer --help
 python -m cinema_ticketing profile --help
 python -m cinema_ticketing customer update-with-profile --help
 python -m cinema_ticketing profile create --help
+python -m cinema_ticketing cinema --help
+python -m cinema_ticketing studio --help
+python -m cinema_ticketing seat --help
+python -m cinema_ticketing movie --help
+python -m cinema_ticketing showtime --help
+python -m cinema_ticketing showtime availability --help
+python -m cinema_ticketing booking --help
+python -m cinema_ticketing booking create --help
+python -m cinema_ticketing ticket --help
+python -m cinema_ticketing payment --help
+python -m cinema_ticketing payment process --help
+python -m cinema_ticketing report --help
+python -m cinema_ticketing report revenue --help
 ```
 
 `--check-db` digunakan sendiri dan tidak digabungkan dengan action customer/profile.
@@ -352,10 +536,18 @@ menjalankan `pytest` agar kedua variabel tetap menunjuk database yang berbeda.
 test dilewati. Jika diatur, koneksi dan skema harus tersedia. Fixture memakai transaksi
 luar dan savepoint, kemudian rollback data tes. Nomor sequence dapat tetap bertambah.
 
-Validasi hasil integrasi customer/profile, cinema/studio/seat, dan booking/ticket:
-**265 tes lulus**, termasuk pengujian PostgreSQL serta pemesanan kursi bersamaan;
-lint dan format lolos. Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md)
-dan [panduan booking/ticket](docs/BOOKINGS.md).
+Validasi pada 10 November 2026 mencakup customer/profile, cinema/studio/seat, movie/showtime,
+booking/ticket, payment/report, CLI, data dummy, dan fondasi database: **467 tes lulus**,
+termasuk integration test PostgreSQL pada database terpisah, pemesanan kursi bersamaan,
+payment bersamaan, trigger nominal payment, serta seed dummy dengan payment dan agregasi
+laporan; lint dan format lolos. Tanpa
+`TEST_DATABASE_URL`, integration test dilewati. Tes payment mencakup sukses, gagal, retry,
+nominal tidak cocok, booking expired/cancelled, pembayaran ganda, referensi duplikat,
+trigger INSERT langsung, serta rollback transaksi; tes laporan mencakup agregasi
+pendapatan, tiket per film, okupansi, rasio payment, dan validasi rentang waktu.
+Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md),
+[panduan booking/ticket](docs/BOOKINGS.md), dan
+[panduan payment/report](docs/PAYMENTS.md).
 
 ## Struktur proyek dan panduan tim
 
@@ -399,6 +591,8 @@ diterapkan tidak boleh diedit; SQL fitur berada di `modules/*/repository.py`.
 | Dokumen | Isi |
 |---|---|
 | [Customer & Profile](docs/CUSTOMERS.md) | API Python, kontrak operasi, transaksi, tes, batas integrasi |
+| [Booking & Ticket](docs/BOOKINGS.md) | Reservasi, cancel/expiry, kontrak pembayaran, dan tes ACID |
+| [Payment & Report](docs/PAYMENTS.md) | Simulasi payment, retry, transaksi atomik, laporan agregasi, dan tes |
 | [Desain arsitektur](docs/ARCHITECTURE.md) | Lapisan aplikasi, dependency, dan status baseline |
 | [Pembagian tugas](docs/TEAM_TASKS.md) | Ownership dan checklist pekerjaan anggota |
 | [Workflow Git](docs/GIT_WORKFLOW.md) | Branch, PR, review, koordinasi migration |
@@ -407,5 +601,6 @@ diterapkan tidak boleh diedit; SQL fitur berada di `modules/*/repository.py`.
 | [Log kontribusi](docs/CONTRIBUTION_LOG.md) | Bukti perubahan, commit, pengujian, dan review |
 | [Brief proyek](docs/Cinema%20Ticketing%20Management%20System.md) | Target akhir akademik seluruh tim |
 
-Gunakan feature branch dan ajukan PR ke `develop` sesuai workflow tim. `main` menyimpan
-hasil integrasi stabil; penggabungan branch tidak menandakan seluruh fitur tim telah selesai.
+Gunakan feature branch dan ajukan PR ke `main` sesuai workflow tim. `main` menyimpan
+hasil integrasi stabil; penggabungan branch tidak otomatis menandakan review formal tim
+telah selesai. Branch fitur anggota dipertahankan sebagai bukti riwayat kontribusi.
