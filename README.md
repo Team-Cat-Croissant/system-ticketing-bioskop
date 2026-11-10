@@ -9,11 +9,12 @@ detail customer beserta profile, aktif/nonaktif pelanggan, serta create/update g
 dalam satu transaksi. Implementasi customer/profile telah digabungkan ke `main` bersama
 perubahan cinema/studio/seat dan booking/ticket.
 
-Service cinema/studio/seat, movie/showtime, serta reservasi, pembatalan, expiry, dan kontrak
+Service cinema/studio/seat, movie/showtime, reservasi, pembatalan, expiry, serta kontrak
 status booking/ticket sudah tersedia melalui API Python. CLI menyediakan operasi
-**customer, profile, cinema, studio, seat, movie, showtime, booking, dan ticket**. Payment masih berupa
-fondasi baca data; simulasi pembayaran dan reporting belum diimplementasikan. CLI
-payment dan report juga belum tersedia.
+**customer, profile, cinema, studio, seat, movie, showtime, booking, ticket, payment,
+dan report**. Simulasi pembayaran sukses/gagal, retry, riwayat percobaan, transaksi atomik
+payment → booking → ticket, serta laporan pendapatan/tiket/okupansi/payment sudah
+tersedia. Lihat [panduan payment dan laporan](docs/PAYMENTS.md).
 
 Status implementasi per domain dan pekerjaan berikutnya tersedia di
 [ringkasan progres tim per 3 November 2026](docs/TEAM_TASKS.md#progres-implementasi--3-november-2026).
@@ -337,9 +338,40 @@ reservasi yang batas waktunya sudah lewat berdasarkan waktu saat ini.
 `expire-stale` menghasilkan JSON `{"expired_count": N}` dan memproses maksimal `--limit`
 booking per pemanggilan; jalankan berkala sesuai kebutuhan.
 
-`validate-payable` hanya memeriksa kelayakan pembayaran. Proses pembayaran tetap
-menjadi pekerjaan modul Payment. Daftar tiket mencakup seluruh status; gunakan
+`validate-payable` hanya memeriksa kelayakan pembayaran. Proses pembayaran dilakukan oleh
+modul `payment`, dan daftar tiket mencakup seluruh status; gunakan
 `showtime availability` untuk memeriksa kursi tersedia. Lihat [panduan booking](docs/BOOKINGS.md).
+
+### Payment dan laporan
+
+```bash
+# Simulasikan pembayaran sukses; nominal wajib sama dengan total booking.
+python -m cinema_ticketing payment process \
+  --booking-id 1 --amount 100000 --method CARD --result success
+# Simulasikan kegagalan, lalu periksa riwayat untuk retry.
+python -m cinema_ticketing payment process \
+  --booking-id 1 --amount 100000 --method CARD --result failed
+python -m cinema_ticketing payment history --booking-id 1
+python -m cinema_ticketing payment get --payment-id 1
+python -m cinema_ticketing payment list --limit 20
+
+# Laporan memakai rentang waktu ISO-8601 dengan timezone.
+python -m cinema_ticketing report revenue \
+  --from 2026-11-01T00:00:00+07:00 --to 2026-12-01T00:00:00+07:00
+python -m cinema_ticketing report tickets \
+  --from 2026-11-01T00:00:00+07:00 --to 2026-12-01T00:00:00+07:00
+python -m cinema_ticketing report occupancy \
+  --from 2026-11-01T00:00:00+07:00 --to 2026-12-01T00:00:00+07:00
+python -m cinema_ticketing report payment-success \
+  --from 2026-11-01T00:00:00+07:00 --to 2026-12-01T00:00:00+07:00
+```
+
+Pembayaran sukses menulis satu payment `SUCCESS` dan mengubah booking menjadi `PAID`
+serta seluruh tiket menjadi `ISSUED` dalam transaksi yang sama. Percobaan gagal hanya
+mencatat payment `FAILED` sehingga booking tetap `PENDING` dan dapat di-retry. Satu booking
+hanya boleh memiliki satu payment `SUCCESS`. Nominal harus sama dengan `total_amount`
+booking; aturan ini dijaga service dan trigger database. Detail API, laporan, dan bukti
+pengujian ada di [panduan payment](docs/PAYMENTS.md).
 
 ## Daftar seluruh action CLI
 
@@ -404,6 +436,14 @@ Notasi `[]` menunjukkan argumen opsional; tanda tersebut tidak diketik di termin
 | `ticket list` | `[--limit 100] [--offset 0]` |
 | `ticket list-by-booking` | `--booking-id ID` |
 | `ticket list-by-showtime` | `--showtime-id ID` |
+| `payment process` | `--booking-id ID --amount NOMINAL --method METHOD [--reference REF] [--result success|failed] [--paid-at ISO_DATETIME]` |
+| `payment get` | `--payment-id ID` |
+| `payment list` | `[--limit 100] [--offset 0]` |
+| `payment history` | `--booking-id ID [--limit 100] [--offset 0]` |
+| `report revenue` | `--from ISO_DATETIME --to ISO_DATETIME` |
+| `report tickets` | `--from ISO_DATETIME --to ISO_DATETIME` |
+| `report occupancy` | `--from ISO_DATETIME --to ISO_DATETIME` |
+| `report payment-success` | `--from ISO_DATETIME --to ISO_DATETIME` |
 
 Field profile opsional: `--full-name TEXT`, `--description TEXT`, `--about TEXT`.
 Untuk bantuan setiap modul atau action:
@@ -423,6 +463,10 @@ python -m cinema_ticketing showtime availability --help
 python -m cinema_ticketing booking --help
 python -m cinema_ticketing booking create --help
 python -m cinema_ticketing ticket --help
+python -m cinema_ticketing payment --help
+python -m cinema_ticketing payment process --help
+python -m cinema_ticketing report --help
+python -m cinema_ticketing report revenue --help
 ```
 
 `--check-db` digunakan sendiri dan tidak digabungkan dengan action customer/profile.
@@ -476,13 +520,15 @@ menjalankan `pytest` agar kedua variabel tetap menunjuk database yang berbeda.
 test dilewati. Jika diatur, koneksi dan skema harus tersedia. Fixture memakai transaksi
 luar dan savepoint, kemudian rollback data tes. Nomor sequence dapat tetap bertambah.
 
-Validasi pada 3 November 2026 mencakup customer/profile, cinema/studio/seat, movie/showtime,
-booking/ticket, CLI, dan fondasi database: **374 tes lulus**, termasuk integration test
-PostgreSQL pada database terpisah `cinema_ticketing_yusep_test` dan pemesanan kursi bersamaan;
-lint dan format lolos. Tanpa `TEST_DATABASE_URL`, integration test dilewati.
-Hasil ini belum memvalidasi mutasi payment atau reporting yang belum diimplementasikan.
-Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md)
-dan [panduan booking/ticket](docs/BOOKINGS.md).
+Validasi pada 10 November 2026 mencakup customer/profile, cinema/studio/seat, movie/showtime,
+booking/ticket, payment/report, CLI, dan fondasi database: **462 tes lulus**, termasuk
+integration test PostgreSQL pada database terpisah dan pemesanan kursi bersamaan; lint dan
+format lolos. Tanpa `TEST_DATABASE_URL`, integration test dilewati. Tes payment mencakup
+sukses, gagal, retry, nominal tidak cocok, booking expired/cancelled, pembayaran ganda,
+referensi duplikat, serta rollback transaksi; tes laporan mencakup agregasi pendapatan,
+tiket per film, okupansi, rasio payment, dan validasi rentang waktu.
+Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md),
+[panduan booking/ticket](docs/BOOKINGS.md), dan [panduan payment/report](docs/PAYMENTS.md).
 
 ## Struktur proyek dan panduan tim
 
@@ -526,6 +572,8 @@ diterapkan tidak boleh diedit; SQL fitur berada di `modules/*/repository.py`.
 | Dokumen | Isi |
 |---|---|
 | [Customer & Profile](docs/CUSTOMERS.md) | API Python, kontrak operasi, transaksi, tes, batas integrasi |
+| [Booking & Ticket](docs/BOOKINGS.md) | Reservasi, cancel/expiry, kontrak pembayaran, dan tes ACID |
+| [Payment & Report](docs/PAYMENTS.md) | Simulasi payment, retry, transaksi atomik, laporan agregasi, dan tes |
 | [Desain arsitektur](docs/ARCHITECTURE.md) | Lapisan aplikasi, dependency, dan status baseline |
 | [Pembagian tugas](docs/TEAM_TASKS.md) | Ownership dan checklist pekerjaan anggota |
 | [Workflow Git](docs/GIT_WORKFLOW.md) | Branch, PR, review, koordinasi migration |
