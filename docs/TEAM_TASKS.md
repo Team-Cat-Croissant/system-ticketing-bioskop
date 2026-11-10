@@ -38,20 +38,34 @@ anggota; keberadaan kode di `main` tidak menyatakan seluruh review telah selesai
 | Yusep | Core/config, koneksi dan transaksi PostgreSQL, runner migration; CRUD customer/profile, pencarian/detail, aktif/nonaktif, validasi, transaksi gabungan, CLI, tes, dan demo | Finalisasi penerimaan/review tim dan koordinasi integrasi akhir |
 | Falih | Cinema/studio/seat, denah kursi, movie/showtime, harga/durasi, validasi bentrok jadwal, ketersediaan kursi; CLI dan tes domain | Review tim serta regresi integrasi dengan booking/payment |
 | Adam | Reservasi multi-kursi, snapshot harga, cancel/expiry, proteksi double booking, kontrak `mark_paid`, tes rollback/concurrency; CLI booking/ticket ditambahkan Yusep (dibantu Codex) pada branch integrasi | Review CLI dan konfirmasi kontrak pembayaran bersama Dimas |
-| Dimas | Model serta repository/service baca payment; referensi SQL laporan | Simulasi pembayaran, validasi nominal, retry/riwayat, transaksi atomik payment→booking→ticket, implementasi laporan, tes domain, dan CLI payment/report |
+| Dimas | Simulasi payment sukses/gagal, validasi nominal/metode/referensi, retry dan riwayat, transaksi atomik payment→booking→tiket, trigger nominal, empat laporan agregasi, CLI payment/report, tes dan dokumentasi | PR/review tim dan demonstrasi integrasi end-to-end |
 
-Alur pemesanan sampai pembayaran dan laporan belum lengkap. Prioritas integrasi berikutnya
-adalah implementasi payment/report oleh Dimas menggunakan koneksi transaksi yang sama
-dengan kontrak booking Adam, kemudian pengujian skenario sukses, gagal, retry, dan rollback.
-CLI saat ini mencakup `customer`, `profile`, `cinema`, `studio`, `seat`, `movie`, `showtime`,
-`booking`, dan `ticket`. CLI booking/ticket menyediakan reservasi, pembacaan dan pencarian,
-cancel, expiry, pemeriksaan kelayakan pembayaran, serta daftar tiket per booking/jadwal.
+Alur pemesanan sampai pembayaran dan laporan telah tersambung pada branch
+`feature/payment-reporting` menggunakan `BookingService.mark_paid` dengan koneksi transaksi
+yang sama. Prioritas berikutnya adalah review PR, konfirmasi kontrak payment dengan Adam,
+dan demonstrasi skenario sukses, gagal, retry, rollback, serta laporan pada data bersama.
+CLI kini mencakup `customer`, `profile`, `cinema`, `studio`, `seat`, `movie`, `showtime`,
+`booking`, `ticket`, `payment`, dan `report`.
 
 **Verifikasi 3 November 2026:** `pytest -q` dengan PostgreSQL pada database terpisah
 `cinema_ticketing_yusep_test` menghasilkan **374 passed** setelah penambahan CLI booking/ticket.
 Tanpa `TEST_DATABASE_URL`, integration test dilewati. `ruff check .` dan
 `ruff format --check .` lolos.
 Suite ini belum membuktikan mutasi payment atau reporting yang belum diimplementasikan.
+
+## Progres implementasi — 10 November 2026
+
+Domain Payment & Reporting telah diimplementasikan pada branch `feature/payment-reporting`
+dan menunggu PR/review tim. Implementasi mencakup simulasi payment sukses/gagal, retry dan
+riwayat, satu payment `SUCCESS` per booking, transaksi atomik payment → booking → tiket,
+trigger nominal payment, empat laporan agregasi, CLI `payment`/`report`, serta unit dan
+integration test. Detail API, aturan, SQL, dan bukti pengujian ada di
+[PAYMENTS.md](PAYMENTS.md).
+
+**Verifikasi 10 November 2026:** `pytest -q` dengan database PostgreSQL terpisah
+`cinema_ticketing_dimas_test` menghasilkan **462 passed**; `ruff check .` dan
+`ruff format --check .` lolos. Suite kini membuktikan mutasi payment, rollback,
+dan agregasi laporan, bukan hanya pembacaan data.
 
 ## Yusep — Core System & Customer Management
 
@@ -102,7 +116,7 @@ validasi bisnis, tes domain, dan catatan kontribusi Falih.
 - [x] Membuat kode booking unik dan tiket berstatus `RESERVED` secara atomik.
 - [x] Membatalkan serta mengakhiri masa reservasi; booking dan tiket berubah bersama.
 - [x] Menangani konflik kursi, rollback multi-kursi, dan upaya reservasi bersamaan.
-- [ ] Menyepakati kontrak perubahan status booking/tiket bersama Dimas (implementasi mark_paid telah siap, menunggu konfirmasi Dimas di PR #3).
+- [x] Menyepakati kontrak perubahan status booking/tiket bersama Dimas (implementasi `mark_paid` dipakai PaymentService pada branch `feature/payment-reporting`).
 - [x] Menulis booking/ticket unit test, concurrent booking test, dan rollback test.
 
 **Deliverables:** booking/ticket services, repository, aturan reservasi, bukti ACID,
@@ -110,18 +124,20 @@ tes concurrency/rollback, dan catatan kontribusi Adam.
 
 ## Dimas — Payment & Reporting
 
-- [ ] Membuat simulasi pembayaran berhasil/gagal dan memvalidasi nominal.
-- [ ] Mencatat beberapa percobaan pembayaran serta query riwayat transaksi.
-- [ ] Memperbarui payment, booking, dan tiket secara atomik ketika pembayaran berhasil.
-- [ ] Menangani retry, booking tidak valid/expired, serta batas satu payment `SUCCESS`.
-- [ ] Menghasilkan laporan pendapatan, tiket per film, okupansi, dan rasio keberhasilan payment.
-- [ ] Menulis SQL JOIN, subquery, dan agregasi yang digunakan service laporan.
-- [ ] Meninjau/melengkapi trigger atau stored procedure melalui migration baru yang disepakati.
-- [ ] Menulis payment/report unit test, integration test, dan bukti rollback pembayaran.
+- [x] Membuat simulasi pembayaran berhasil/gagal dan memvalidasi nominal.
+- [x] Mencatat beberapa percobaan pembayaran serta query riwayat transaksi.
+- [x] Memperbarui payment, booking, dan tiket secara atomik ketika pembayaran berhasil.
+- [x] Menangani retry, booking tidak valid/expired, serta batas satu payment `SUCCESS`.
+- [x] Menghasilkan laporan pendapatan, tiket per film, okupansi, dan rasio keberhasilan payment.
+- [x] Menulis SQL JOIN, subquery, dan agregasi yang digunakan service laporan.
+- [x] Meninjau/melengkapi trigger atau stored procedure melalui migration baru yang disepakati.
+- [x] Menulis payment/report unit test, integration test, dan bukti rollback pembayaran.
 
 **Deliverables:** payment/report services, repository/query laporan, migration SQL terkait,
-tes pembayaran/laporan, dan catatan kontribusi Dimas. Contoh query dan trigger dalam baseline
-merupakan bahan awal yang perlu ditinjau, bukan pengganti deliverable anggota.
+tes pembayaran/laporan, dan catatan kontribusi Dimas. Implementasi, aturan bisnis, SQL,
+dan bukti pengujian dijelaskan di [PAYMENTS.md](PAYMENTS.md). Status checklist ini menandai
+implementasi lokal pada branch `feature/payment-reporting`; penerimaan akhir tetap menunggu
+PR dan review tim.
 
 ## Batas lintas domain
 
