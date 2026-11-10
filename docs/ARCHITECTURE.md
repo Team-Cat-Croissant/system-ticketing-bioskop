@@ -18,7 +18,7 @@ implementasi tersebut; bukti review formal dicatat di
 [log kontribusi](CONTRIBUTION_LOG.md).
 
 Pembaruan setelah revisi desain: domain payment/reporting milik Dimas telah digabungkan ke
-`main` pada commit `74384bc`, termasuk simulasi payment, transaksi atomik
+`main` pada commit `5a59b92`, termasuk simulasi payment, transaksi atomik
 payment→booking→tiket, trigger nominal, empat laporan agregasi, CLI `payment`/`report`,
 serta demo end-to-end. Lihat [PAYMENTS.md](PAYMENTS.md) untuk kontrak, SQL, dan bukti
 pengujian; penerimaan/review formal tim dicatat di [log kontribusi](CONTRIBUTION_LOG.md).

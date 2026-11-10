@@ -43,7 +43,7 @@ masing-masing anggota; keberadaan kode di `main` tidak menyatakan seluruh review
 | Dimas | Simulasi payment sukses/gagal, validasi nominal/metode/referensi, retry dan riwayat, transaksi atomik payment→booking→tiket, trigger nominal, empat laporan agregasi, CLI payment/report, tes, demo, dan dokumentasi | Review tim formal dan demonstrasi integrasi end-to-end |
 
 Alur pemesanan sampai pembayaran dan laporan telah tersambung dan digabungkan ke `main`
-(commit `74384bc`) menggunakan `BookingService.mark_paid` dengan koneksi transaksi yang
+(commit `5a59b92`) menggunakan `BookingService.mark_paid` dengan koneksi transaksi yang
 sama. Demonstrasi end-to-end tersedia melalui `python -m scripts.demo_payment_report`.
 Prioritas berikutnya adalah review tim formal dan demonstrasi skenario sukses, gagal,
 retry, rollback, serta laporan pada data bersama. CLI kini mencakup `customer`, `profile`,
@@ -58,7 +58,7 @@ dibuktikan pada verifikasi 10 November 2026 di bagian berikutnya.
 
 ## Progres implementasi — 10 November 2026
 
-Domain Payment & Reporting telah digabungkan ke `main` pada commit `74384bc`.
+Domain Payment & Reporting telah digabungkan ke `main` pada commit `5a59b92`.
 Implementasi mencakup simulasi payment sukses/gagal, retry dan riwayat, satu payment
 `SUCCESS` per booking, transaksi atomik payment → booking → tiket, trigger nominal payment,
 empat laporan agregasi, CLI `payment`/`report`, tes trigger dan concurrency, demo
