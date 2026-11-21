@@ -1,8 +1,9 @@
 # Cinema Ticketing Management System
 
 Proyek **Sistem Basis Data & Pemrograman Berorientasi Objek** menggunakan Python 3.11+,
-PostgreSQL, psycopg 3, dan Pytest. Aplikasi dijalankan melalui terminal dengan argumen CLI.
-Semua query menggunakan SQL eksplisit, tanpa ORM atau query builder.
+PostgreSQL, psycopg 3, dan Pytest. Aplikasi menyediakan **CLI** dan **GUI desktop Tkinter + ttk**
+yang memakai service Python yang sama. Semua query menggunakan SQL eksplisit, tanpa ORM
+atau query builder.
 
 **Fitur yang sudah dapat digunakan:** CRUD customer dan profile, pencarian, pagination,
 detail customer beserta profile, aktif/nonaktif pelanggan, serta create/update gabungan
@@ -16,8 +17,19 @@ dan report**. Simulasi pembayaran sukses/gagal, retry, riwayat percobaan, transa
 payment → booking → ticket, serta laporan pendapatan/tiket/okupansi/payment sudah
 tersedia. Lihat [panduan payment dan laporan](docs/PAYMENTS.md).
 
-Status implementasi per domain dan pekerjaan berikutnya tersedia di
-[ringkasan progres tim per 10 November 2026](docs/TEAM_TASKS.md#progres-implementasi--10-november-2026).
+**Status integrasi `main` — 21 November 2026:**
+
+| Bagian | API Python dan CLI | GUI desktop | Penanggung jawab |
+|---|---|---|---|
+| Fondasi aplikasi dan Customer/Profile | Tersedia | Tersedia: navigasi, CRUD, pencarian, pagination, detail, aktif/nonaktif | Yusep |
+| Cinema/Studio/Seat dan Movie/Showtime | Tersedia | Menu penanda; halaman belum diimplementasikan | Falih |
+| Booking/Ticket | Tersedia | Menu penanda; halaman belum diimplementasikan | Adam |
+| Payment | Tersedia | Tersedia: simulasi sukses/gagal, retry, detail, riwayat | Dimas |
+| Reports | Tersedia | Tersedia: empat laporan dengan filter tanggal WIB | Dimas |
+
+GUI Customer/Profile dan Payment/Reports sudah masuk `main`. Pembuatan master data dan
+reservasi masih dilakukan melalui CLI/API Python sampai GUI Falih dan Adam tersedia.
+Rincian ownership, tahap GUI, dan review tim ada di [pembagian tugas](docs/TEAM_TASKS.md).
 
 - [Instalasi dan konfigurasi](#instalasi-dan-konfigurasi)
 - [GUI desktop Tkinter](#gui-desktop-tkinter)
@@ -31,6 +43,7 @@ Status implementasi per domain dan pekerjaan berikutnya tersedia di
 ## Instalasi dan konfigurasi
 
 Siapkan Python **3.11 atau lebih baru** dan server PostgreSQL yang sudah berjalan.
+Untuk GUI, instalasi Python juga harus mendukung Tkinter dan memiliki desktop/display aktif.
 Jalankan semua perintah berikut dari root repository `system-ticketing-bioskop`.
 
 ### 1. Ambil source code
@@ -131,32 +144,52 @@ pemeriksaan schema, dan konfigurasi database tes.
 
 ## GUI desktop Tkinter
 
-GUI menggunakan **Tkinter + ttk** dan service Python yang sama dengan CLI. Bagian Yusep
-sudah menyediakan jendela utama, sidebar, tema, tabel bersama, serta pengelolaan
-customer/profile: daftar, pencarian, pagination, tambah/edit, detail, aktif/nonaktif,
-hapus customer, dan hapus profil. Bagian Dimas menyediakan daftar/riwayat pembayaran,
-simulasi sukses/gagal dan retry berdasarkan booking, serta empat laporan dengan filter
-tanggal WIB. Halaman domain Falih dan Adam masih berupa penanda belum tersedia.
-
-Setelah instalasi dependency, konfigurasi `.env`, dan migration, jalankan dari root repo:
+Setelah instalasi dependency, konfigurasi `.env`, dan migration, periksa dukungan Tkinter
+lalu jalankan GUI dari root repository:
 
 ```bash
+python -m tkinter
 python -m cinema_ticketing.gui
 ```
 
-Entry point `cinema-ticketing-gui` juga tersedia setelah instalasi ulang paket editable.
-GUI menyimpan perubahan ke database `.env`; gunakan tombol Batal untuk membatalkan form.
-Pekerjaan database berjalan di worker agar jendela tetap responsif.
+`python -m tkinter` membuka jendela pemeriksaan; tutup jendela tersebut sebelum menjalankan
+aplikasi. Tkinter disediakan oleh instalasi Python/OS, bukan paket pip. Di Linux, pasang
+paket Tkinter/Tk sesuai distribusi jika modul belum tersedia.
 
-Khusus workspace Linux ini, `.venv` lama memakai Python standalone dengan masalah Tk/X11.
-Environment **`.venv-gui`** telah disiapkan memakai Python sistem. Jalankan dengan:
+Alternatif: jalankan `cinema-ticketing-gui` setelah `python -m pip install -e '.[dev]'`.
+Perintah CLI tetap memakai `python -m cinema_ticketing`.
+
+| Menu GUI | Operasi yang tersedia |
+|---|---|
+| Customer & Profile | Daftar/pencarian, pagination, tambah/edit customer dan profil, detail, aktif/nonaktif, hapus customer atau profil |
+| Pembayaran | Daftar seluruh percobaan, filter ID booking, detail, simulasi sukses/gagal, dan retry |
+| Laporan | Pendapatan harian, tiket per film, okupansi per jadwal, dan rasio keberhasilan pembayaran |
+
+Untuk mencoba pembayaran melalui GUI:
+
+1. Buat customer, jadwal mendatang, dan reservasi melalui CLI/API Python; simpan ID booking.
+2. Buka **Pembayaran → + Pembayaran**, isi ID, lalu **Muat booking**. Nominal otomatis
+   mengikuti total booking.
+3. Pilih metode dan hasil simulasi, lalu **Proses simulasi**. Hasil gagal tercatat dan
+   dapat di-retry; hasil sukses mengubah booking menjadi `PAID` dan tiket menjadi `ISSUED`.
+4. Buka **Laporan**, pilih jenis dan rentang tanggal, lalu **Tampilkan**.
+
+Filter tanggal GUI memakai WIB dan mencakup tanggal akhir. Pendapatan harian dikelompokkan
+per hari UTC sesuai service, sedangkan waktu jadwal pada laporan okupansi ditampilkan
+dalam WIB. Header dan keterangan laporan menjelaskan dasar waktunya.
+
+Operasi GUI menyimpan perubahan ke database `.env`; pembayaran merupakan simulasi tanpa
+penagihan uang sungguhan. Pekerjaan database berjalan di worker agar jendela tetap responsif.
+
+Jika memakai environment `.venv-gui` yang dibuat dengan Python sistem, jalankan di Linux:
 
 ```bash
 .venv-gui/bin/python -m cinema_ticketing.gui
 ```
 
-Lihat [panduan GUI](docs/GUI.md) untuk setup di komputer lain, pengujian,
-kontrak integrasi halaman, dan pembagian pekerjaan.
+Environment lokal tidak disertakan dalam repository. Lihat [panduan GUI](docs/GUI.md)
+untuk membuatnya, mengatasi masalah Tk/X11 pada Python standalone lama, serta mempelajari
+kontrak integrasi halaman dan pembagian pekerjaan.
 
 ## Demo tanpa menyimpan data
 
@@ -391,13 +424,14 @@ modul `payment`, dan daftar tiket mencakup seluruh status; gunakan
 ### Payment dan laporan
 
 ```bash
-# Simulasikan pembayaran sukses; nominal wajib sama dengan total booking.
-python -m cinema_ticketing payment process \
-  --booking-id 1 --amount 100000 --method CARD --result success
-# Simulasikan kegagalan, lalu periksa riwayat untuk retry.
+# Gunakan booking PENDING yang belum kedaluwarsa; nominal harus sama dengan totalnya.
+# Simulasikan kegagalan terlebih dahulu, lalu periksa riwayat.
 python -m cinema_ticketing payment process \
   --booking-id 1 --amount 100000 --method CARD --result failed
 python -m cinema_ticketing payment history --booking-id 1
+# Retry sukses pada booking yang sama.
+python -m cinema_ticketing payment process \
+  --booking-id 1 --amount 100000 --method CARD --result success
 python -m cinema_ticketing payment get --payment-id 1
 python -m cinema_ticketing payment list --limit 20
 
@@ -515,7 +549,7 @@ python -m cinema_ticketing report --help
 python -m cinema_ticketing report revenue --help
 ```
 
-`--check-db` digunakan sendiri dan tidak digabungkan dengan action customer/profile.
+`--check-db` digunakan sendiri dan tidak digabungkan dengan action modul mana pun.
 Hasil operasi berupa JSON; pencarian email yang tidak ditemukan menghasilkan `null`.
 
 ## Error dan pemecahan masalah
@@ -530,6 +564,9 @@ Hasil operasi berupa JSON; pencarian email yang tidak ditemukan menghasilkan `nu
 | Pelanggan sudah memiliki profile | Gunakan `profile update`, bukan `profile create` |
 | Customer memiliki riwayat booking | Gunakan `customer deactivate` sebagai pengganti delete |
 | Argumen wajib belum diberikan | Jalankan `<modul> <action> --help` untuk melihat argumen |
+| `No module named tkinter` | Gunakan instalasi Python dengan dukungan Tkinter/Tk dari OS |
+| GUI memerlukan desktop/display aktif | Jalankan pada sesi desktop; untuk tes headless gunakan virtual display |
+| Tkinter mengalami crash XCB pada Python standalone lama | Periksa dengan program Tkinter minimal, lalu gunakan Python sistem yang mendukung Tk; lihat [panduan GUI](docs/GUI.md) |
 
 Username wajib berisi 1–120 karakter. Email dinormalisasi ke lowercase dan dibatasi
 160 karakter setelah normalisasi. Telepon opsional menerima 8–15 digit dengan awalan `+`
@@ -566,12 +603,23 @@ menjalankan `pytest` agar kedua variabel tetap menunjuk database yang berbeda.
 test dilewati. Jika diatur, koneksi dan skema harus tersedia. Fixture memakai transaksi
 luar dan savepoint, kemudian rollback data tes. Nomor sequence dapat tetap bertambah.
 
-Validasi pada 10 November 2026 mencakup customer/profile, cinema/studio/seat, movie/showtime,
-booking/ticket, payment/report, CLI, data dummy, dan fondasi database: **467 tes lulus**,
-termasuk integration test PostgreSQL pada database terpisah, pemesanan kursi bersamaan,
-payment bersamaan, trigger nominal payment, serta seed dummy dengan payment dan agregasi
-laporan; lint dan format lolos. Tanpa
-`TEST_DATABASE_URL`, integration test dilewati. Tes payment mencakup sukses, gagal, retry,
+Tes widget GUI juga memerlukan Tkinter dan display; tes tersebut dilewati jika tidak
+tersedia. Pada Linux headless dengan Xvfb terpasang, jalankan suite melalui virtual display:
+
+```bash
+xvfb-run -a python -m pytest -q
+```
+
+Atur `TEST_DATABASE_URL` seperti contoh sebelumnya agar integration test ikut dijalankan.
+
+**Verifikasi terbaru — 21 November 2026: 501 tes lulus**, termasuk 33 tes GUI/validasi,
+integration test PostgreSQL pada database terpisah, serta alur GUI gagal → retry sukses →
+booking `PAID`/tiket `ISSUED` → empat laporan. Lint dan format lolos. Verifikasi menggunakan
+Python sistem, virtual display Weston/Xwayland, dan database tes yang dihapus setelah selesai.
+Rincian bukti tersedia di [panduan GUI](docs/GUI.md#pengujian-dan-batas-verifikasi).
+
+Suite juga mencakup pemesanan kursi dan payment bersamaan, trigger nominal, seed dummy,
+serta agregasi laporan. Tes payment mencakup sukses, gagal, retry,
 nominal tidak cocok, booking expired/cancelled, pembayaran ganda, referensi duplikat,
 trigger INSERT langsung, serta rollback transaksi; tes laporan mencakup agregasi
 pendapatan, tiket per film, okupansi, rasio payment, dan validasi rentang waktu.
@@ -585,6 +633,7 @@ Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md),
 src/cinema_ticketing/
 ├── main.py                 # Entry point, konfigurasi, penanganan error
 ├── cli/                    # Parser argumen, handler action, output JSON
+├── gui/                    # Tkinter + ttk: kerangka, komponen, Customer, Payment, Reports
 ├── core/                   # Settings, exception, enum bersama
 ├── database/               # Koneksi, transaksi, runner migration
 ├── shared/                 # Kontrak repository, service baca, validator, batas input
@@ -596,13 +645,13 @@ src/cinema_ticketing/
     ├── payments/           # Payment — Dimas
     └── reports/            # Laporan — Dimas
 migrations/                 # Migration SQL berurutan
-scripts/                    # Migration, seed, dan demo customer/profile
+scripts/                    # Migration, seed, demo customer/profile dan payment/report
 sql/                        # Referensi query SQL laporan
 tests/                      # Unit dan integration test PostgreSQL
 docs/                       # Desain, ERD, kontrak, dan panduan tim
 ```
 
-Alur aplikasi: **CLI → Service → Repository → psycopg → PostgreSQL**.
+Alur aplikasi: **CLI atau GUI → Service → Repository → psycopg → PostgreSQL**.
 Service menjalankan validasi dan menguasai transaksi. Repository menerima koneksi yang
 sama dan menjalankan SQL parameterized. Model berupa dataclass dengan alias baca `.id`.
 Nama field/PK/FK mengikuti [ERD final](docs/ERD_Final_Sistem_Ticketing_Bioskop.drawio).
@@ -618,11 +667,15 @@ diterapkan tidak boleh diedit; SQL fitur berada di `modules/*/repository.py`.
 | Adam | Booking, ticket, reservasi/cancel/expiry | `feature/booking-ticket` |
 | Dimas | Payment, reports, SQL pembayaran/laporan | `feature/payment-reporting` |
 
+Branch GUI yang sudah diintegrasikan ke `main`: `feature/customer-gui` (Yusep) dan
+`feature/payment-report-gui` (Dimas). Rencana GUI Falih/Adam mengikuti domain pada tabel.
+
 | Dokumen | Isi |
 |---|---|
 | [Customer & Profile](docs/CUSTOMERS.md) | API Python, kontrak operasi, transaksi, tes, batas integrasi |
 | [Booking & Ticket](docs/BOOKINGS.md) | Reservasi, cancel/expiry, kontrak pembayaran, dan tes ACID |
 | [Payment & Report](docs/PAYMENTS.md) | Simulasi payment, retry, transaksi atomik, laporan agregasi, dan tes |
+| [GUI desktop](docs/GUI.md) | Setup Tkinter, Customer/Profile, Pembayaran/Laporan, pengujian, dan kontrak halaman |
 | [Desain arsitektur](docs/ARCHITECTURE.md) | Lapisan aplikasi, dependency, dan status baseline |
 | [Pembagian tugas](docs/TEAM_TASKS.md) | Ownership dan checklist pekerjaan anggota |
 | [Workflow Git](docs/GIT_WORKFLOW.md) | Branch, PR, review, koordinasi migration |
