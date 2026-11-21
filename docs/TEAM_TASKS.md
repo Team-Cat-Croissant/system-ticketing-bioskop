@@ -36,11 +36,16 @@ tersedia di [GUI.md](GUI.md).
 | Yusep | Jendela utama, sidebar/navigasi, tema ttk, worker database, komponen tabel, halaman Customer/Profile lengkap | Implementasi lokal pada `feature/customer-gui`; menunggu review |
 | Falih | Pengelolaan cinema/studio/seat, movie/showtime, komponen denah kursi | Belum diimplementasikan; menu penanda tersedia |
 | Adam | Alur reservasi, pemilihan kursi, detail/riwayat booking dan tiket, cancel/expiry | Belum diimplementasikan; menu penanda tersedia |
-| Dimas | Pembayaran, retry/riwayat, serta empat laporan dengan filter tanggal | Belum diimplementasikan; menu penanda tersedia |
+| Dimas | Pembayaran, retry/riwayat, serta empat laporan dengan filter tanggal | Implementasi pada `feature/payment-report-gui`; menunggu review |
 
 GUI menggunakan service yang sudah ada; tidak menambah skema atau mengganti CLI.
 Falih menyediakan komponen denah studio; Adam memakainya untuk interaksi pemesanan.
 Setiap anggota bertanggung jawab atas pengujian dan dokumentasi halamannya.
+
+Bagian GUI Dimas terhubung ke `PaymentService`, `BookingService`, dan `ReportService`.
+Verifikasi 21 November 2026: **501 tes lulus**, termasuk 33 tes GUI/validasi dan alur
+GUI gagal → retry sukses → empat laporan dengan PostgreSQL pada database tes terpisah.
+Implementasi ini dibantu Codex atas permintaan Yusep; review formal Dimas/tim belum tercatat.
 
 ## Riwayat progres — 3 November 2026
 

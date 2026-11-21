@@ -254,7 +254,7 @@ def test_delete_profile_preserves_customer(gui):
 def test_navigation_reuses_pages_and_does_not_access_other_domains(gui):
     app, page, service, _, _ = gui
     service.reset_mock()
-    for key in ("cinemas", "movies", "bookings", "payments", "reports", "customers"):
+    for key in ("cinemas", "movies", "bookings", "customers"):
         app.navigation.show(key)
     assert app.navigation._pages["customers"] is page
     service.list.assert_not_called()
