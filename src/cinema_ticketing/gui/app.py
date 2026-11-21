@@ -10,7 +10,9 @@ from cinema_ticketing.core.config import Settings
 from cinema_ticketing.core.exceptions import CinemaError
 from cinema_ticketing.database.connection import Database
 from cinema_ticketing.gui.navigation import Navigation, PageSpec
+from cinema_ticketing.gui.pages.cinemas import CinemasPage
 from cinema_ticketing.gui.pages.customers import CustomersPage
+from cinema_ticketing.gui.pages.movies import MoviesShowtimesPage
 from cinema_ticketing.gui.pages.payments import PaymentsPage
 from cinema_ticketing.gui.pages.reports import ReportsPage
 from cinema_ticketing.gui.tasks import TaskRunner
@@ -57,18 +59,15 @@ class CinemaApp(tk.Tk):
         self.progress.grid(row=0, column=1, padx=16)
         ttk.Button(footer, text="Cek koneksi", command=self.check_connection).grid(row=0, column=2)
         self.navigation.register(PageSpec("customers", "Customer & Profile", CustomersPage))
-        for key, title, owner in (
-            ("cinemas", "Bioskop & Studio", "Falih"),
-            ("movies", "Film & Jadwal", "Falih"),
-            ("bookings", "Booking & Tiket", "Adam"),
-        ):
-            self.navigation.register(
-                PageSpec(
-                    key,
-                    title,
-                    lambda parent, app, title=title, owner=owner: PlannedPage(parent, title, owner),
-                )
+        self.navigation.register(PageSpec("cinemas", "Bioskop & Studio", CinemasPage))
+        self.navigation.register(PageSpec("movies", "Film & Jadwal", MoviesShowtimesPage))
+        self.navigation.register(
+            PageSpec(
+                "bookings",
+                "Booking & Tiket",
+                lambda parent, app: PlannedPage(parent, "Booking & Tiket", "Adam"),
             )
+        )
         self.navigation.register(PageSpec("payments", "Pembayaran", PaymentsPage))
         self.navigation.register(PageSpec("reports", "Laporan", ReportsPage))
         self.navigation.show("customers")
