@@ -20,6 +20,7 @@ Status implementasi per domain dan pekerjaan berikutnya tersedia di
 [ringkasan progres tim per 10 November 2026](docs/TEAM_TASKS.md#progres-implementasi--10-november-2026).
 
 - [Instalasi dan konfigurasi](#instalasi-dan-konfigurasi)
+- [GUI desktop Tkinter](#gui-desktop-tkinter)
 - [Demo tanpa menyimpan data](#demo-tanpa-menyimpan-data)
 - [Contoh penggunaan](#contoh-penggunaan)
 - [Daftar seluruh action CLI](#daftar-seluruh-action-cli)
@@ -127,6 +128,34 @@ mengembalikan perubahan data/status. Rincian dan query untuk melihatnya tersedia
 
 Lihat [panduan migration](docs/MIGRATIONS.md) untuk instalasi lama, adopsi Alembic,
 pemeriksaan schema, dan konfigurasi database tes.
+
+## GUI desktop Tkinter
+
+GUI menggunakan **Tkinter + ttk** dan service Python yang sama dengan CLI. Bagian Yusep
+sudah menyediakan jendela utama, sidebar, tema, tabel bersama, serta pengelolaan
+customer/profile: daftar, pencarian, pagination, tambah/edit, detail, aktif/nonaktif,
+hapus customer, dan hapus profil. Halaman domain Falih, Adam, dan Dimas masih berupa
+penanda belum tersedia.
+
+Setelah instalasi dependency, konfigurasi `.env`, dan migration, jalankan dari root repo:
+
+```bash
+python -m cinema_ticketing.gui
+```
+
+Entry point `cinema-ticketing-gui` juga tersedia setelah instalasi ulang paket editable.
+GUI menyimpan perubahan ke database `.env`; gunakan tombol Batal untuk membatalkan form.
+Pekerjaan database berjalan di worker agar jendela tetap responsif.
+
+Khusus workspace Linux ini, `.venv` lama memakai Python standalone dengan masalah Tk/X11.
+Environment **`.venv-gui`** telah disiapkan memakai Python sistem. Jalankan dengan:
+
+```bash
+.venv-gui/bin/python -m cinema_ticketing.gui
+```
+
+Lihat [panduan GUI](docs/GUI.md) untuk setup di komputer lain, pengujian,
+kontrak integrasi halaman, dan pembagian pekerjaan.
 
 ## Demo tanpa menyimpan data
 
