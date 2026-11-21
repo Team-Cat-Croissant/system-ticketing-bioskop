@@ -26,6 +26,22 @@ Path pada tabel dihitung dari `src/cinema_ticketing/`, kecuali `sql/` dan runner
 `scripts/migrate.py`. Setiap anggota juga memiliki tes dan dokumentasi untuk domainnya.
 Ownership direktori tidak berarti anggota lain boleh mengubah kontraknya tanpa koordinasi.
 
+## Tahap GUI Tkinter + ttk — 21 November 2026
+
+GUI dibagi mengikuti ownership domain yang sudah ada. Kontrak teknis dan cara integrasi
+tersedia di [GUI.md](GUI.md).
+
+| Anggota | Tugas GUI | Status |
+|---|---|---|
+| Yusep | Jendela utama, sidebar/navigasi, tema ttk, worker database, komponen tabel, halaman Customer/Profile lengkap | Implementasi lokal pada `feature/customer-gui`; menunggu review |
+| Falih | Pengelolaan cinema/studio/seat, movie/showtime, komponen denah kursi | Belum diimplementasikan; menu penanda tersedia |
+| Adam | Alur reservasi, pemilihan kursi, detail/riwayat booking dan tiket, cancel/expiry | Belum diimplementasikan; menu penanda tersedia |
+| Dimas | Pembayaran, retry/riwayat, serta empat laporan dengan filter tanggal | Belum diimplementasikan; menu penanda tersedia |
+
+GUI menggunakan service yang sudah ada; tidak menambah skema atau mengganti CLI.
+Falih menyediakan komponen denah studio; Adam memakainya untuk interaksi pemesanan.
+Setiap anggota bertanggung jawab atas pengujian dan dokumentasi halamannya.
+
 ## Riwayat progres — 3 November 2026
 
 *Snapshot historis. Status terkini ada pada bagian 10 November 2026 di bawah.*
