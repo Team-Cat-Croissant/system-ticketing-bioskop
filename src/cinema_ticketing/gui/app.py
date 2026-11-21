@@ -11,6 +11,8 @@ from cinema_ticketing.core.exceptions import CinemaError
 from cinema_ticketing.database.connection import Database
 from cinema_ticketing.gui.navigation import Navigation, PageSpec
 from cinema_ticketing.gui.pages.customers import CustomersPage
+from cinema_ticketing.gui.pages.payments import PaymentsPage
+from cinema_ticketing.gui.pages.reports import ReportsPage
 from cinema_ticketing.gui.tasks import TaskRunner
 from cinema_ticketing.gui.theme import configure_theme
 
@@ -59,8 +61,6 @@ class CinemaApp(tk.Tk):
             ("cinemas", "Bioskop & Studio", "Falih"),
             ("movies", "Film & Jadwal", "Falih"),
             ("bookings", "Booking & Tiket", "Adam"),
-            ("payments", "Pembayaran", "Dimas"),
-            ("reports", "Laporan", "Dimas"),
         ):
             self.navigation.register(
                 PageSpec(
@@ -69,6 +69,8 @@ class CinemaApp(tk.Tk):
                     lambda parent, app, title=title, owner=owner: PlannedPage(parent, title, owner),
                 )
             )
+        self.navigation.register(PageSpec("payments", "Pembayaran", PaymentsPage))
+        self.navigation.register(PageSpec("reports", "Laporan", ReportsPage))
         self.navigation.show("customers")
 
     def _set_busy(self, busy: bool) -> None:

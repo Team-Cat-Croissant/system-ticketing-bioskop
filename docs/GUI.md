@@ -70,12 +70,58 @@ permintaan kembali. GUI tidak menampilkan detail exception database/kredensial.
 | Yusep | `app.py`, `navigation.py`, `theme.py`, `tasks.py`, `components/table.py`, `pages/customers.py` | Kerangka, integrasi, komponen bersama, Customer/Profile; implementasi lokal tersedia |
 | Falih | Rencana: `pages/cinemas.py`, `pages/movies.py`, `pages/showtimes.py`, `components/seat_map.py` | Bioskop/studio/kursi, film/jadwal, serta komponen denah studio |
 | Adam | Rencana: `pages/bookings.py`, `pages/tickets.py` | Pilih customer/jadwal/kursi, reservasi, detail tiket, cancel/expiry |
-| Dimas | Rencana: `pages/payments.py`, `pages/reports.py` | Pembayaran, retry/riwayat, filter tanggal dan empat laporan |
+| Dimas | `pages/payments.py`, `pages/reports.py` | Pembayaran, retry/riwayat, filter tanggal dan empat laporan; implementasi tersedia |
 
-Path relatif terhadap `src/cinema_ticketing/gui/`. Halaman domain anggota lain saat ini
-hanya menampilkan penanda **belum tersedia**; pekerjaan mereka belum diimplementasikan.
+Path relatif terhadap `src/cinema_ticketing/gui/`. Halaman domain Falih dan Adam saat ini
+hanya menampilkan penanda **belum tersedia**; GUI mereka belum diimplementasikan.
 Falih menyediakan komponen denah; Adam menghubungkannya dengan pemilihan/ketersediaan
 kursi saat reservasi.
+
+## Bagian Dimas yang tersedia
+
+Menu **Pembayaran** menyediakan seluruh percobaan pembayaran dengan pagination 25 baris.
+Masukkan ID booking lalu **Cari riwayat** untuk melihat percobaan booking tertentu;
+**Semua** menghapus filter. Detail pembayaran menampilkan nominal, metode, status,
+referensi, waktu pencatatan, dan waktu bayar.
+
+Alur pembayaran:
+
+1. Klik **+ Pembayaran**, isi ID booking, lalu **Muat booking**. Tombol **Bayar / Retry booking**
+   pada baris riwayat juga memuat ulang booking tersebut dari service.
+2. Nominal otomatis memakai `booking.total_amount` dan tidak diedit pada GUI.
+3. Pilih metode `CASH`, `BANK_TRANSFER`, `QRIS`, atau `CARD`, serta hasil simulasi
+   **Berhasil** atau **Gagal**. Referensi opsional; kosongkan untuk membuat referensi baru.
+4. Klik **Proses simulasi** dan konfirmasi. Ini mencatat percobaan pada database, tanpa
+   menghubungi penyedia pembayaran atau menagih uang sungguhan.
+5. Percobaan `FAILED` ditampilkan dan dapat di-retry. Referensi form dikosongkan setelah
+   percobaan tercatat agar retry mendapat referensi baru. Riwayat dimuat ulang.
+6. Hasil `SUCCESS` menampilkan booking `PAID` dan jumlah tiket yang diterbitkan, lalu
+   menonaktifkan tombol proses pada form itu. Service tetap menjaga batas satu payment
+   `SUCCESS` per booking, kedaluwarsa/status booking, nominal, dan keunikan referensi.
+
+Booking yang dimuat dengan status selain `PENDING` tetap dapat dilihat, tetapi tombol
+proses dinonaktifkan. Masa berlaku diperiksa kembali oleh service ketika pembayaran diproses.
+
+Mengubah ID booking menghapus nominal/booking yang telah dimuat untuk mencegah pembayaran
+ke booking sebelumnya. Jika operasi ditolak service, nilai form tetap tersedia untuk
+diperbaiki. Mengubah input tidak mengubah data sampai operasi dikonfirmasi.
+
+Menu **Laporan** menyediakan:
+
+| Jenis | Dasar filter | Hasil |
+|---|---|---|
+| Pendapatan harian | Waktu bayar payment `SUCCESS` | Tanggal UTC, jumlah pembayaran, pendapatan |
+| Tiket per film | Waktu mulai showtime | Film, jumlah tiket `ISSUED`, pendapatan tiket |
+| Okupansi per jadwal | Waktu mulai showtime | Bioskop/studio/jadwal, kursi aktif, tiket terjual, persentase okupansi |
+| Keberhasilan pembayaran | Waktu pencatatan payment | Total percobaan, `SUCCESS`/`FAILED`/`PENDING`, persentase keberhasilan |
+
+Isi **Dari** dan **Sampai** dalam format `YYYY-MM-DD`. Keduanya adalah tanggal kalender
+WIB, dan tanggal akhir ikut dihitung: misalnya 21–21 November dikirim sebagai
+`2026-11-21T00:00:00+07:00` sampai sebelum `2026-11-22T00:00:00+07:00`.
+Pendapatan harian tetap dikelompokkan berdasarkan UTC sesuai kontrak service; header
+tabel menjelaskan hal tersebut. Waktu mulai pada laporan okupansi ditampilkan dalam WIB.
+Filter baru diterapkan setelah **Tampilkan** atau Enter. Jika query gagal, tabel dan
+periode hasil sebelumnya dipertahankan; hasil kosong menghapus baris sebelumnya.
 
 ## Kontrak integrasi halaman
 
@@ -120,6 +166,8 @@ Koordinasikan perubahan komponen bersama dengan Yusep.
 
 ```bash
 python -m pytest tests/unit/test_gui.py -q
+python -m pytest tests/unit/test_gui_payments_reports.py -q
+python -m pytest tests/integration/test_gui_payments_reports.py -q
 python -m pytest tests/unit -q
 ruff check .
 ruff format --check .
@@ -135,3 +183,12 @@ test lama juga lulus di environment proyek sebelumnya. Ruff lint/format lolos.
 GUI juga berhasil membaca customer dari PostgreSQL lokal dan tampilan daftar/form ditinjau
 secara visual. Pengujian penyimpanan melalui GUI memakai service pengganti; pengujian
 integrasi PostgreSQL untuk domain tetap berada di `tests/integration/`.
+
+Verifikasi lanjutan bagian Dimas, 21 November 2026: **501 tes lulus** menggunakan Python
+sistem, virtual display Weston/Xwayland, dan PostgreSQL pada database tes baru yang
+terpisah. Suite mencakup 33 tes GUI/validasi, ditambah pengujian end-to-end GUI dengan
+service/database asli untuk FAILED → retry SUCCESS → booking PAID/tiket ISSUED → empat
+laporan. Database tes dihapus setelah selesai. Ruff lint/format lolos.
+Daftar pembayaran, form simulasi, dan keempat laporan juga ditinjau secara visual
+menggunakan data dummy pada database preview terpisah yang kemudian dihapus.
+Tes widget dan integration test dilewati jika display atau `TEST_DATABASE_URL` tidak tersedia.

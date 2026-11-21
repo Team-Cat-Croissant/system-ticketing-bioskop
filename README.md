@@ -134,8 +134,9 @@ pemeriksaan schema, dan konfigurasi database tes.
 GUI menggunakan **Tkinter + ttk** dan service Python yang sama dengan CLI. Bagian Yusep
 sudah menyediakan jendela utama, sidebar, tema, tabel bersama, serta pengelolaan
 customer/profile: daftar, pencarian, pagination, tambah/edit, detail, aktif/nonaktif,
-hapus customer, dan hapus profil. Halaman domain Falih, Adam, dan Dimas masih berupa
-penanda belum tersedia.
+hapus customer, dan hapus profil. Bagian Dimas menyediakan daftar/riwayat pembayaran,
+simulasi sukses/gagal dan retry berdasarkan booking, serta empat laporan dengan filter
+tanggal WIB. Halaman domain Falih dan Adam masih berupa penanda belum tersedia.
 
 Setelah instalasi dependency, konfigurasi `.env`, dan migration, jalankan dari root repo:
 
