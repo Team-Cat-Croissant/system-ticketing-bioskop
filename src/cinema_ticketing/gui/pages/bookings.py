@@ -19,11 +19,13 @@ from cinema_ticketing.modules.bookings.validators import (
     validate_booking_code,
     validate_expiration_minutes,
 )
+from cinema_ticketing.modules.cinemas.models import Studio
+from cinema_ticketing.modules.cinemas.service import StudioService
 from cinema_ticketing.modules.customers.models import Customer
 from cinema_ticketing.modules.customers.service import CustomerService
 from cinema_ticketing.modules.customers.validators import validate_id
-from cinema_ticketing.modules.movies.models import Showtime, ShowtimeSeatAvailability
-from cinema_ticketing.modules.movies.service import ShowtimeService
+from cinema_ticketing.modules.movies.models import Movie, Showtime, ShowtimeSeatAvailability
+from cinema_ticketing.modules.movies.service import MovieService, ShowtimeService
 
 PAGE_SIZE = 25
 WIB = timezone(timedelta(hours=7), "WIB")
@@ -52,6 +54,7 @@ class BookingDetailDialog(tk.Toplevel):
 
     Menerima agregat BookingWithTickets untuk menampilkan informasi transaksi dan tabel tiket.
     """
+
     def __init__(self, parent, detail: BookingWithTickets) -> None:
         super().__init__(parent)
         self.title(f"Detail Booking • {detail.booking.booking_code}")
@@ -121,10 +124,10 @@ class BookingDetailDialog(tk.Toplevel):
 
 
 class CreateReservationDialog(tk.Toplevel):
-    """Dialog modal pembuatan reservasi tiket (subclass tk.Toplevel).
+    """Dialog modal pembuatan reservasi tiket (Inheritance dari tk.Toplevel).
 
-    Menerapkan Composition dengan komponen SeatMap untuk pemilihan kursi interaktif
-    serta callback on_created untuk notifikasi ke halaman induk.
+    Menerapkan Komposisi (Composition) dengan SeatMap dan integrasi multi-Service
+    (BookingService, CustomerService, MovieService, StudioService, ShowtimeService).
     """
     def __init__(
         self,
@@ -137,15 +140,24 @@ class CreateReservationDialog(tk.Toplevel):
         self.on_created = on_created
         self.booking_service = BookingService(app.database)
         self.customer_service = CustomerService(app.database)
+        self.movie_service = MovieService(app.database)
+        self.studio_service = StudioService(app.database)
         self.showtime_service = ShowtimeService(app.database)
+
+        self._recent_customers: list[Customer] = []
+        self._customer_cache: dict[str, Customer] = {}
+        self._movie_options: dict[str, Movie] = {}
+        self._studios_map: dict[int, Studio] = {}
+        self._showtime_options: dict[str, Showtime] = {}
+        self._email_timer: str | None = None
 
         self._current_customer: Customer | None = None
         self._current_showtime: Showtime | None = None
         self._current_availability: ShowtimeSeatAvailability | None = None
 
         self.title("Pemesanan Tiket Baru")
-        self.geometry("900x760")
-        self.minsize(800, 680)
+        self.geometry("920x780")
+        self.minsize(820, 700)
         self.transient(parent)
         self.grab_set()
 
@@ -155,50 +167,81 @@ class CreateReservationDialog(tk.Toplevel):
         ttk.Label(container, text="Pemesanan Tiket Baru", style="Title.TLabel").pack(anchor="w")
         ttk.Label(
             container,
-            text="Pilih pelanggan, muat jadwal film, dan pilih 1–10 kursi pada denah studio.",
+            text=(
+                "Pilih email pelanggan, pilih film & jadwal tayang mendatang, "
+                "lalu tentukan 1–10 kursi pada denah studio."
+            ),
             style="Subtitle.TLabel",
         ).pack(anchor="w", pady=(4, 14))
 
-        # Form Pelanggan & Jadwal
-        form_frame = ttk.LabelFrame(container, text="Data Pelanggan & Jadwal", padding=12)
+        # Form Pelanggan & Cascading Jadwal
+        form_frame = ttk.LabelFrame(
+            container, text="Data Pelanggan & Jadwal Penayangan", padding=12
+        )
         form_frame.pack(fill="x", pady=(0, 10))
-        form_frame.columnconfigure(2, weight=1)
+        form_frame.columnconfigure(1, weight=1)
 
-        # 1. Baris Pelanggan
-        ttk.Label(form_frame, text="ID Pelanggan:").grid(
-            row=0, column=0, sticky="w", padx=(0, 6), pady=4
+        # 1. Baris Email Pelanggan (Dropdown 5 user terbaru + as-you-type search)
+        ttk.Label(form_frame, text="Email User:").grid(
+            row=0, column=0, sticky="w", padx=(0, 8), pady=4
         )
-        self.customer_id_var = tk.StringVar()
-        entry_cust = ttk.Entry(form_frame, textvariable=self.customer_id_var, width=12)
-        entry_cust.grid(row=0, column=1, sticky="w", padx=(0, 8), pady=4)
-        entry_cust.bind("<Return>", lambda _: self._check_customer())
-        ttk.Button(form_frame, text="Cek Pelanggan", command=self._check_customer).grid(
-            row=0, column=2, sticky="w", pady=4
+        self.email_var = tk.StringVar()
+        self.combo_email = ttk.Combobox(
+            form_frame,
+            textvariable=self.email_var,
+            width=36,
         )
+        self.combo_email.grid(row=0, column=1, sticky="w", padx=(0, 12), pady=4)
+        self.combo_email.bind("<KeyRelease>", self._on_email_key_release)
+        self.combo_email.bind("<<ComboboxSelected>>", self._on_email_selected)
+        self.combo_email.bind("<FocusOut>", self._on_email_selected)
+        self.combo_email.bind("<Return>", self._on_email_selected)
 
-        self.customer_status_var = tk.StringVar(value="Masukkan ID pelanggan")
+        self.customer_status_var = tk.StringVar(value="Memuat daftar pelanggan...")
         lbl_cust_status = ttk.Label(
             form_frame, textvariable=self.customer_status_var, style="Subtitle.TLabel"
         )
-        lbl_cust_status.grid(row=0, column=3, sticky="e", padx=(8, 0), pady=4, columnspan=2)
+        lbl_cust_status.grid(row=0, column=2, sticky="w", pady=4)
 
-        # 2. Baris Jadwal
-        ttk.Label(form_frame, text="ID Jadwal:").grid(
-            row=1, column=0, sticky="w", padx=(0, 6), pady=4
+        # 2. Baris Nama Film
+        ttk.Label(form_frame, text="Nama Film:").grid(
+            row=1, column=0, sticky="w", padx=(0, 8), pady=4
         )
-        self.showtime_id_var = tk.StringVar()
-        entry_show = ttk.Entry(form_frame, textvariable=self.showtime_id_var, width=12)
-        entry_show.grid(row=1, column=1, sticky="w", padx=(0, 8), pady=4)
-        entry_show.bind("<Return>", lambda _: self._load_showtime_and_seats())
-        ttk.Button(
-            form_frame, text="Muat Jadwal & Kursi", command=self._load_showtime_and_seats
-        ).grid(row=1, column=2, sticky="w", pady=4)
+        self.movie_var = tk.StringVar()
+        self.combo_movie = ttk.Combobox(
+            form_frame,
+            textvariable=self.movie_var,
+            state="readonly",
+            width=36,
+        )
+        self.combo_movie.grid(row=1, column=1, sticky="w", padx=(0, 12), pady=4)
+        self.combo_movie.bind("<<ComboboxSelected>>", self._on_movie_selected)
 
-        self.showtime_status_var = tk.StringVar(value="Masukkan ID jadwal")
+        self.movie_status_var = tk.StringVar(value="")
+        lbl_movie_status = ttk.Label(
+            form_frame, textvariable=self.movie_status_var, style="Subtitle.TLabel"
+        )
+        lbl_movie_status.grid(row=1, column=2, sticky="w", pady=4)
+
+        # 3. Baris Studio & Waktu Mulai (Disabled sebelum film dipilih)
+        ttk.Label(form_frame, text="Studio & Waktu Mulai:").grid(
+            row=2, column=0, sticky="w", padx=(0, 8), pady=4
+        )
+        self.showtime_var = tk.StringVar()
+        self.combo_showtime = ttk.Combobox(
+            form_frame,
+            textvariable=self.showtime_var,
+            state="disabled",
+            width=48,
+        )
+        self.combo_showtime.grid(row=2, column=1, sticky="w", padx=(0, 12), pady=4)
+        self.combo_showtime.bind("<<ComboboxSelected>>", self._on_showtime_selected)
+
+        self.showtime_status_var = tk.StringVar(value="Pilih film terlebih dahulu")
         lbl_show_status = ttk.Label(
             form_frame, textvariable=self.showtime_status_var, style="Subtitle.TLabel"
         )
-        lbl_show_status.grid(row=1, column=3, sticky="e", padx=(8, 0), pady=4, columnspan=2)
+        lbl_show_status.grid(row=2, column=2, sticky="w", pady=4)
 
         # Ringkasan Estimasi & Opsi
         self.selection_summary_var = tk.StringVar(
@@ -253,66 +296,196 @@ class CreateReservationDialog(tk.Toplevel):
             command=self._process_reservation,
         ).pack(side="right")
 
-    def _check_customer(self) -> None:
-        """Memvalidasi ID pelanggan dan menampilkan status aktif/nonaktif."""
+        self._load_initial_data()
+
+    def destroy(self) -> None:
+        """Membersihkan timer debouncing sebelum menutup window dialog."""
+        if self._email_timer is not None:
+            try:
+                self.after_cancel(self._email_timer)
+            except Exception:
+                pass
+            self._email_timer = None
+        super().destroy()
+
+    def _load_initial_data(self) -> None:
+        """Memuat data awal pelanggan terbaru, film aktif, dan studio secara asynchronous."""
         if self.app.tasks.busy:
             return
-        val = self.customer_id_var.get().strip()
-        try:
-            cid = validate_id(int(val))
-        except (ValueError, ValidationError):
-            messagebox.showerror(
-                "Input tidak valid",
-                "ID Pelanggan harus berupa bilangan bulat positif.",
-                parent=self,
-            )
-            return
 
-        def work() -> Customer:
-            return self.customer_service.get(cid)
+        def work() -> tuple[list[Customer], list[Movie], list[Studio]]:
+            recent = self.customer_service.list_recent(limit=5, active_only=True)
+            movies = self.movie_service.list_active(limit=100)
+            studios = self.studio_service.list(limit=500)
+            return recent, movies, studios
 
-        def on_success(customer: Customer) -> None:
-            self._current_customer = customer
-            if not getattr(customer, "is_active", True):
-                self.customer_status_var.set(f"{customer.username} [NONAKTIF - DITOLAK]")
+        def on_success(result: tuple[list[Customer], list[Movie], list[Studio]]) -> None:
+            recent, movies, studios = result
+            self._recent_customers = recent
+            for cust in recent:
+                self._customer_cache[cust.email.lower()] = cust
+            self.combo_email["values"] = [c.email for c in recent]
+            if recent:
+                self.customer_status_var.set("Pilih dari 5 user terbaru atau ketik email")
             else:
-                self.customer_status_var.set(f"{customer.username} ({customer.email}) [Aktif]")
+                self.customer_status_var.set("Ketik email pelanggan")
+
+            self._studios_map = {s.studio_id: s for s in studios}
+            self._movie_options = {m.title: m for m in movies}
+            movie_titles = sorted(self._movie_options.keys())
+            self.combo_movie["values"] = movie_titles
+            if movie_titles:
+                self.movie_status_var.set(f"Tersedia {len(movie_titles)} film")
+            else:
+                self.movie_status_var.set("Tidak ada film aktif")
 
         self.app.tasks.submit(work, on_success)
 
-    def _load_showtime_and_seats(self) -> None:
-        """Memuat jadwal film dan denah ketersediaan kursi studio."""
-        if self.app.tasks.busy:
+    def _on_email_key_release(self, event=None) -> None:
+        """Debounce pencarian as-you-type untuk email pengguna."""
+        if event and event.keysym in ("Up", "Down", "Return", "Tab", "Escape"):
             return
-        val = self.showtime_id_var.get().strip()
-        try:
-            sid = validate_id(int(val))
-        except (ValueError, ValidationError):
-            messagebox.showerror(
-                "Input tidak valid",
-                "ID Jadwal harus berupa bilangan bulat positif.",
-                parent=self,
-            )
+        if self._email_timer is not None:
+            try:
+                self.after_cancel(self._email_timer)
+            except Exception:
+                pass
+        self._email_timer = self.after(200, self._do_email_search)
+
+    def _do_email_search(self) -> None:
+        """Eksekusi pencarian email saat pengguna mengetik."""
+        self._email_timer = None
+        query = self.email_var.get().strip()
+        if not query:
+            self.combo_email["values"] = [c.email for c in self._recent_customers]
+            self._current_customer = None
+            self.customer_status_var.set("Pilih dari 5 user terbaru atau ketik email")
             return
 
-        def work() -> tuple[Showtime, ShowtimeSeatAvailability]:
-            showtime = self.showtime_service.get(sid)
-            availability = self.showtime_service.get_seat_availability(sid)
-            return showtime, availability
+        if query.lower() in self._customer_cache:
+            self._set_customer_selected(self._customer_cache[query.lower()])
 
-        def on_success(result: tuple[Showtime, ShowtimeSeatAvailability]) -> None:
-            showtime, availability = result
-            self._current_showtime = showtime
+        def work() -> list[Customer]:
+            return self.customer_service.search(query, limit=5, active=True)
+
+        def on_success(customers: list[Customer]) -> None:
+            for c in customers:
+                self._customer_cache[c.email.lower()] = c
+            email_list = [c.email for c in customers]
+            self.combo_email["values"] = email_list
+            matched = next((c for c in customers if c.email.lower() == query.lower()), None)
+            if matched:
+                self._set_customer_selected(matched)
+            elif email_list:
+                self.customer_status_var.set(f"Ditemukan {len(email_list)} email cocok")
+            else:
+                self.customer_status_var.set("Email tidak ditemukan")
+
+        self.app.tasks.submit(work, on_success)
+
+    def _on_email_selected(self, event=None) -> None:
+        """Handler saat email dipilih dari dropdown atau selesai diketik."""
+        email = self.email_var.get().strip()
+        if not email:
+            self._current_customer = None
+            self.customer_status_var.set("Pilih atau ketik email pelanggan")
+            return
+
+        if email.lower() in self._customer_cache:
+            self._set_customer_selected(self._customer_cache[email.lower()])
+            return
+
+        def work() -> Customer | None:
+            return self.customer_service.find_by_email(email)
+
+        def on_success(cust: Customer | None) -> None:
+            if cust:
+                self._customer_cache[cust.email.lower()] = cust
+                self._set_customer_selected(cust)
+            else:
+                self._current_customer = None
+                self.customer_status_var.set("✗ Pelanggan tidak ditemukan")
+
+        self.app.tasks.submit(work, on_success)
+
+    def _set_customer_selected(self, customer: Customer) -> None:
+        """Mengatur pelanggan terpilih dan memperbarui badge status."""
+        self._current_customer = customer
+        if not getattr(customer, "is_active", True):
+            self.customer_status_var.set(f"✗ {customer.username} [Nonaktif]")
+        else:
+            self.customer_status_var.set(f"✓ {customer.username} [Aktif]")
+
+    def _on_movie_selected(self, event=None) -> None:
+        """Handler saat film dipilih; mereset dan memuat jadwal penayangan yang valid."""
+        title = self.movie_var.get()
+        movie = self._movie_options.get(title)
+        if not movie:
+            self.combo_showtime.configure(state="disabled", values=[])
+            self.showtime_var.set("")
+            self._current_showtime = None
+            self.showtime_status_var.set("Pilih film terlebih dahulu")
+            self.seat_map.clear("Pilih film dan jadwal untuk melihat denah kursi.")
+            self._update_estimate()
+            return
+
+        self.showtime_var.set("")
+        self._current_showtime = None
+        self._showtime_options.clear()
+        self.combo_showtime.configure(state="disabled", values=[])
+        self.showtime_status_var.set("Memuat jadwal penayangan...")
+        self.seat_map.clear("Pilih jadwal penayangan untuk melihat denah kursi.")
+        self._update_estimate()
+
+        def work() -> list[Showtime]:
+            return self.showtime_service.list_upcoming(movie_id=movie.movie_id, limit=100)
+
+        def on_success(showtimes: list[Showtime]) -> None:
+            if not showtimes:
+                self.combo_showtime.configure(state="disabled", values=[])
+                self.showtime_status_var.set("Tidak ada jadwal mendatang untuk film ini")
+                return
+
+            options: dict[str, Showtime] = {}
+            for st in showtimes:
+                studio = self._studios_map.get(st.studio_id)
+                studio_name = studio.studio_name if studio else f"Studio {st.studio_id}"
+                st_type = ""
+                if studio:
+                    st_type = getattr(studio.studio_type, "value", str(studio.studio_type))
+                type_label = f" ({st_type})" if st_type else ""
+                label = (
+                    f"{studio_name}{type_label} • {format_wib(st.starts_at)} • "
+                    f"Rp {st.base_price:,.2f}"
+                )
+                options[label] = st
+
+            self._showtime_options = options
+            labels = list(options.keys())
+            self.combo_showtime.configure(state="readonly", values=labels)
+            self.showtime_status_var.set(f"Tersedia {len(labels)} jadwal penayangan")
+
+        self.app.tasks.submit(work, on_success)
+
+    def _on_showtime_selected(self, event=None) -> None:
+        """Handler saat jadwal penayangan dipilih; memuat denah kursi studio."""
+        label = self.showtime_var.get()
+        showtime = self._showtime_options.get(label)
+        if not showtime:
+            return
+
+        self._current_showtime = showtime
+        self.seat_map.clear("Memuat ketersediaan kursi...")
+        self.showtime_status_var.set(f"Memuat kursi {label}...")
+
+        def work() -> ShowtimeSeatAvailability:
+            return self.showtime_service.get_seat_availability(showtime.showtime_id)
+
+        def on_success(availability: ShowtimeSeatAvailability) -> None:
             self._current_availability = availability
-
-            start_wib = format_wib(showtime.starts_at)
-            status_text = (
-                f"Studio {showtime.studio_id} • Mulai: {start_wib} • "
-                f"Base: Rp {showtime.base_price:,.2f} ({showtime.status.value})"
-            )
-            self.showtime_status_var.set(status_text)
             self.seat_map.set_availability(availability)
             self._update_estimate()
+            self.showtime_status_var.set(f"✓ {label}")
 
         self.app.tasks.submit(work, on_success)
 
@@ -353,27 +526,49 @@ class CreateReservationDialog(tk.Toplevel):
         if self.app.tasks.busy:
             return
 
-        cust_val = self.customer_id_var.get().strip()
-        show_val = self.showtime_id_var.get().strip()
-        exp_val = self.expires_in_var.get().strip()
-        code_val = self.booking_code_var.get().strip()
-
-        try:
-            cid = validate_id(int(cust_val))
-        except (ValueError, ValidationError):
+        email = self.email_var.get().strip()
+        if not email:
             messagebox.showerror(
                 "Input tidak valid",
-                "ID Pelanggan harus berupa bilangan bulat positif.",
+                "Email pengguna harus diisi atau dipilih dari daftar.",
                 parent=self,
             )
             return
 
-        try:
-            sid = validate_id(int(show_val))
-        except (ValueError, ValidationError):
+        if self._current_customer is None or self._current_customer.email.lower() != email.lower():
+            if email.lower() in self._customer_cache:
+                self._current_customer = self._customer_cache[email.lower()]
+            else:
+                try:
+                    found = self.customer_service.find_by_email(email)
+                    if found:
+                        self._customer_cache[email.lower()] = found
+                        self._current_customer = found
+                    else:
+                        messagebox.showerror(
+                            "Pelanggan tidak ditemukan",
+                            f"Pengguna dengan email '{email}' tidak ditemukan.",
+                            parent=self,
+                        )
+                        return
+                except Exception as exc:
+                    messagebox.showerror(
+                        "Error", f"Gagal memvalidasi pelanggan: {exc}", parent=self
+                    )
+                    return
+
+        if not getattr(self._current_customer, "is_active", True):
             messagebox.showerror(
-                "Input tidak valid",
-                "ID Jadwal harus berupa bilangan bulat positif.",
+                "Pelanggan Nonaktif",
+                "Pengguna yang dipilih berstatus nonaktif dan tidak dapat membuat reservasi.",
+                parent=self,
+            )
+            return
+
+        if not self._current_showtime:
+            messagebox.showerror(
+                "Jadwal Belum Dipilih",
+                "Pilih nama film dan jadwal penayangan studio terlebih dahulu.",
                 parent=self,
             )
             return
@@ -395,12 +590,14 @@ class CreateReservationDialog(tk.Toplevel):
             )
             return
 
+        exp_val = self.expires_in_var.get().strip()
         try:
             expires_min = validate_expiration_minutes(int(exp_val))
         except (ValueError, ValidationError) as exc:
             messagebox.showerror("Durasi tidak valid", str(exc), parent=self)
             return
 
+        code_val = self.booking_code_var.get().strip()
         booking_code = None
         if code_val:
             try:
@@ -408,6 +605,9 @@ class CreateReservationDialog(tk.Toplevel):
             except ValidationError as exc:
                 messagebox.showerror("Kode Booking tidak valid", str(exc), parent=self)
                 return
+
+        cid = self._current_customer.customer_id
+        sid = self._current_showtime.showtime_id
 
         def work() -> BookingWithTickets:
             return self.booking_service.create_reservation(
@@ -440,6 +640,7 @@ class BookingsPage(ttk.Frame):
 
     Mengenkapsulasi navigasi pagination, pencarian, aksi pembatalan, dan integrasi TaskRunner.
     """
+
     def __init__(self, parent, app) -> None:
         super().__init__(parent, padding=28)
         self.app = app

@@ -16,13 +16,42 @@ from cinema_ticketing.gui.pages.bookings import (
     is_booking_expired,
 )
 from cinema_ticketing.modules.bookings.models import Booking, BookingWithTickets, Ticket
+from cinema_ticketing.modules.cinemas.models import Studio
 from cinema_ticketing.modules.customers.models import Customer
 from cinema_ticketing.modules.movies.models import (
+    Movie,
     SeatAvailability,
     Showtime,
     ShowtimeSeatAvailability,
 )
 from tests.unit.test_gui import drain
+
+
+def make_dummy_movie(movie_id: int = 1, title: str = "Interstellar") -> Movie:
+    now = datetime.now(UTC)
+    return Movie(
+        movie_id=movie_id,
+        title=title,
+        duration_minutes=169,
+        genre="Sci-Fi",
+        age_rating="PG-13",
+        is_active=True,
+        created_at=now,
+        updated_at=now,
+    )
+
+
+def make_dummy_studio(studio_id: int = 1, studio_name: str = "Studio 1") -> Studio:
+    now = datetime.now(UTC)
+    return Studio(
+        studio_id=studio_id,
+        cinema_id=1,
+        studio_name=studio_name,
+        studio_type="REGULAR",
+        is_active=True,
+        created_at=now,
+        updated_at=now,
+    )
 
 
 def make_dummy_booking(
@@ -173,12 +202,20 @@ def bookings_gui(monkeypatch):
     booking_service.list.return_value = []
     ticket_service = Mock()
     customer_service = Mock()
+    customer_service.list_recent.return_value = []
+    customer_service.search.return_value = []
     showtime_service = Mock()
+    movie_service = Mock()
+    movie_service.list_active.return_value = []
+    studio_service = Mock()
+    studio_service.list.return_value = []
 
     monkeypatch.setattr(bookings_page, "BookingService", lambda _: booking_service)
     monkeypatch.setattr(bookings_page, "TicketService", lambda _: ticket_service)
     monkeypatch.setattr(bookings_page, "CustomerService", lambda _: customer_service)
     monkeypatch.setattr(bookings_page, "ShowtimeService", lambda _: showtime_service)
+    monkeypatch.setattr(bookings_page, "MovieService", lambda _: movie_service)
+    monkeypatch.setattr(bookings_page, "StudioService", lambda _: studio_service)
 
     errors = Mock()
     monkeypatch.setattr(app_module.messagebox, "showerror", errors)
@@ -206,6 +243,8 @@ def bookings_gui(monkeypatch):
             "tickets": ticket_service,
             "customers": customer_service,
             "showtimes": showtime_service,
+            "movies": movie_service,
+            "studios": studio_service,
             "errors": errors,
         }
     finally:
@@ -466,11 +505,16 @@ def test_create_reservation_dialog_workflow(bookings_gui):
         is_active=True,
         created_at=now,
     )
+    movie = make_dummy_movie(1, "Interstellar")
+    studio = make_dummy_studio(1, "Studio 1")
     availability = make_dummy_availability(showtime_id=5)
     showtime = availability.showtime
 
-    env["customers"].get.return_value = customer
-    env["showtimes"].get.return_value = showtime
+    env["customers"].list_recent.return_value = [customer]
+    env["customers"].find_by_email.return_value = customer
+    env["movies"].list_active.return_value = [movie]
+    env["studios"].list.return_value = [studio]
+    env["showtimes"].list_upcoming.return_value = [showtime]
     env["showtimes"].get_seat_availability.return_value = availability
 
     created_result = BookingWithTickets(
@@ -481,29 +525,42 @@ def test_create_reservation_dialog_workflow(bookings_gui):
 
     callback_record = []
     dialog = CreateReservationDialog(env["app"], env["app"], on_created=callback_record.append)
-
-    # 1. Input dan Cek Pelanggan
-    dialog.customer_id_var.set("1")
-    dialog._check_customer()
     drain(env["app"], env["app"].tasks)
-    env["customers"].get.assert_called_with(1)
+
+    # 1. Verifikasi inisialisasi awal dropdown
+    assert "adam@example.com" in dialog.combo_email["values"]
+    assert "Interstellar" in dialog.combo_movie["values"]
+    assert str(dialog.combo_showtime.cget("state")) == "disabled"
+
+    # 2. Input dan Pilih Pelanggan dari dropdown
+    dialog.email_var.set("adam@example.com")
+    dialog._on_email_selected()
+    drain(env["app"], env["app"].tasks)
     assert "adam_test" in dialog.customer_status_var.get()
+    assert "[Aktif]" in dialog.customer_status_var.get()
 
-    # 2. Input dan Muat Jadwal & Kursi
-    dialog.showtime_id_var.set("5")
-    dialog._load_showtime_and_seats()
+    # 3. Pilih Film -> dropdown jadwal aktif dengan opsi upcoming showtime
+    dialog.movie_var.set("Interstellar")
+    dialog._on_movie_selected()
     drain(env["app"], env["app"].tasks)
-    env["showtimes"].get.assert_called_with(5)
-    env["showtimes"].get_seat_availability.assert_called_with(5)
-    assert "Studio 1" in dialog.showtime_status_var.get()
+    env["showtimes"].list_upcoming.assert_called_with(movie_id=1, limit=100)
+    assert str(dialog.combo_showtime.cget("state")) == "readonly"
+    assert len(dialog.combo_showtime["values"]) == 1
 
-    # 3. Klik kursi A1 (101) dan A2 (102) via button .invoke()
+    # 4. Pilih Studio & Waktu Mulai -> SeatMap memuat denah kursi
+    showtime_label = dialog.combo_showtime["values"][0]
+    dialog.showtime_var.set(showtime_label)
+    dialog._on_showtime_selected()
+    drain(env["app"], env["app"].tasks)
+    env["showtimes"].get_seat_availability.assert_called_with(5)
+
+    # 5. Klik kursi A1 (101) dan A2 (102) via button .invoke()
     dialog.seat_map._seat_buttons[101].invoke()
     dialog.seat_map._seat_buttons[102].invoke()
     assert dialog.seat_map.selected_seat_ids() == [101, 102]
     assert "Estimasi Total: Rp 100,000.00" in dialog.selection_summary_var.get()
 
-    # 4. Proses Reservasi
+    # 6. Proses Reservasi
     dialog.expires_in_var.set("20")
     dialog.booking_code_var.set("BK-CUSTOM-01")
     dialog._process_reservation()
@@ -522,26 +579,40 @@ def test_create_reservation_dialog_workflow(bookings_gui):
 
 def test_create_reservation_conflict_error_handling(bookings_gui):
     env = bookings_gui
-    availability = make_dummy_availability(showtime_id=5)
-
-    env["customers"].get.return_value = Customer(
+    now = datetime.now(UTC)
+    customer = Customer(
         customer_id=1,
         username="adam",
         email="adam@test.com",
         phone=None,
         is_active=True,
-        created_at=datetime.now(UTC),
+        created_at=now,
     )
-    env["showtimes"].get.return_value = availability.showtime
+    movie = make_dummy_movie(1, "Interstellar")
+    studio = make_dummy_studio(1, "Studio 1")
+    availability = make_dummy_availability(showtime_id=5)
+
+    env["customers"].list_recent.return_value = [customer]
+    env["customers"].find_by_email.return_value = customer
+    env["movies"].list_active.return_value = [movie]
+    env["studios"].list.return_value = [studio]
+    env["showtimes"].list_upcoming.return_value = [availability.showtime]
     env["showtimes"].get_seat_availability.return_value = availability
 
     # Service menolak akibat kursi bentrok (ConflictError)
     env["bookings"].create_reservation.side_effect = ConflictError("Kursi sudah terisi orang lain.")
 
     dialog = CreateReservationDialog(env["app"], env["app"])
-    dialog.customer_id_var.set("1")
-    dialog.showtime_id_var.set("5")
-    dialog._load_showtime_and_seats()
+    drain(env["app"], env["app"].tasks)
+
+    dialog.email_var.set("adam@test.com")
+    dialog._on_email_selected()
+    dialog.movie_var.set("Interstellar")
+    dialog._on_movie_selected()
+    drain(env["app"], env["app"].tasks)
+
+    dialog.showtime_var.set(dialog.combo_showtime["values"][0])
+    dialog._on_showtime_selected()
     drain(env["app"], env["app"].tasks)
 
     dialog.seat_map._seat_buttons[101].invoke()
@@ -550,4 +621,72 @@ def test_create_reservation_conflict_error_handling(bookings_gui):
 
     # Verifikasi error dialog muncul dan popup error ditangani
     assert env["errors"].called
+    dialog.destroy()
+
+
+def test_create_reservation_cascading_and_email_search(bookings_gui):
+    env = bookings_gui
+    now = datetime.now(UTC)
+    c1 = Customer(
+        customer_id=1,
+        username="c1",
+        email="adam1@x.com",
+        phone=None,
+        is_active=True,
+        created_at=now,
+    )
+    c2 = Customer(
+        customer_id=2,
+        username="c2",
+        email="adam2@x.com",
+        phone=None,
+        is_active=True,
+        created_at=now,
+    )
+    inactive_cust = Customer(
+        customer_id=3,
+        username="c3",
+        email="inactive@x.com",
+        phone=None,
+        is_active=False,
+        created_at=now,
+    )
+    movie1 = make_dummy_movie(1, "Film Satu")
+    movie2 = make_dummy_movie(2, "Film Dua")
+    studio = make_dummy_studio(1, "Studio 1")
+
+    env["customers"].list_recent.return_value = [c1]
+    env["movies"].list_active.return_value = [movie1, movie2]
+    env["studios"].list.return_value = [studio]
+
+    dialog = CreateReservationDialog(env["app"], env["app"])
+    drain(env["app"], env["app"].tasks)
+
+    # 1. Search email as-you-type
+    env["customers"].search.return_value = [c1, c2]
+    dialog.email_var.set("adam")
+    dialog._do_email_search()
+    drain(env["app"], env["app"].tasks)
+    env["customers"].search.assert_called_with("adam", limit=5, active=True)
+    assert dialog.combo_email["values"] == ("adam1@x.com", "adam2@x.com")
+
+    # 2. Inactive customer ditolak saat proses reservasi
+    env["customers"].find_by_email.return_value = inactive_cust
+    dialog.email_var.set("inactive@x.com")
+    dialog._on_email_selected()
+    drain(env["app"], env["app"].tasks)
+    assert "[Nonaktif]" in dialog.customer_status_var.get()
+
+    dialog._process_reservation()
+    assert env["errors"].called
+    env["bookings"].create_reservation.assert_not_called()
+
+    # 3. Film tanpa jadwal upcoming -> combo_showtime tetap disabled
+    env["showtimes"].list_upcoming.return_value = []
+    dialog.movie_var.set("Film Dua")
+    dialog._on_movie_selected()
+    drain(env["app"], env["app"].tasks)
+    assert str(dialog.combo_showtime.cget("state")) == "disabled"
+    assert "Tidak ada jadwal" in dialog.showtime_status_var.get()
+
     dialog.destroy()
