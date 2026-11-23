@@ -1,15 +1,29 @@
 """Halaman Booking & Tiket: riwayat transaksi, pencarian, detail, cancel, dan expiry."""
 
 import tkinter as tk
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
+from decimal import Decimal
 from tkinter import messagebox, ttk
 
 from cinema_ticketing.core.enums import BookingStatus
 from cinema_ticketing.core.exceptions import NotFoundError, ValidationError
+from cinema_ticketing.gui.components.seat_map import SeatMap
 from cinema_ticketing.gui.components.table import DataTable
+from cinema_ticketing.gui.theme import ACCENT
 from cinema_ticketing.modules.bookings.models import Booking, BookingWithTickets
 from cinema_ticketing.modules.bookings.service import BookingService, TicketService
+from cinema_ticketing.modules.bookings.validators import (
+    DEFAULT_EXPIRATION_MINUTES,
+    MAX_SEATS_PER_BOOKING,
+    validate_booking_code,
+    validate_expiration_minutes,
+)
+from cinema_ticketing.modules.customers.models import Customer
+from cinema_ticketing.modules.customers.service import CustomerService
 from cinema_ticketing.modules.customers.validators import validate_id
+from cinema_ticketing.modules.movies.models import Showtime, ShowtimeSeatAvailability
+from cinema_ticketing.modules.movies.service import ShowtimeService
 
 PAGE_SIZE = 25
 WIB = timezone(timedelta(hours=7), "WIB")
@@ -101,6 +115,318 @@ class BookingDetailDialog(tk.Toplevel):
         btn_box = ttk.Frame(container)
         btn_box.pack(fill="x", pady=(16, 0))
         ttk.Button(btn_box, text="Tutup", command=self.destroy).pack(side="right")
+
+
+class CreateReservationDialog(tk.Toplevel):
+    """Dialog modal pembuatan reservasi tiket bioskop terintegrasi SeatMap."""
+
+    def __init__(
+        self,
+        parent,
+        app,
+        on_created: Callable[[BookingWithTickets], None] | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.app = app
+        self.on_created = on_created
+        self.booking_service = BookingService(app.database)
+        self.customer_service = CustomerService(app.database)
+        self.showtime_service = ShowtimeService(app.database)
+
+        self._current_customer: Customer | None = None
+        self._current_showtime: Showtime | None = None
+        self._current_availability: ShowtimeSeatAvailability | None = None
+
+        self.title("Pemesanan Tiket Baru")
+        self.geometry("900x760")
+        self.minsize(800, 680)
+        self.transient(parent)
+        self.grab_set()
+
+        container = ttk.Frame(self, padding=20)
+        container.pack(fill="both", expand=True)
+
+        ttk.Label(container, text="Pemesanan Tiket Baru", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(
+            container,
+            text="Pilih pelanggan, muat jadwal film, dan pilih 1–10 kursi pada denah studio.",
+            style="Subtitle.TLabel",
+        ).pack(anchor="w", pady=(4, 14))
+
+        # Form Pelanggan & Jadwal
+        form_frame = ttk.LabelFrame(container, text="Data Pelanggan & Jadwal", padding=12)
+        form_frame.pack(fill="x", pady=(0, 10))
+        form_frame.columnconfigure(2, weight=1)
+
+        # 1. Baris Pelanggan
+        ttk.Label(form_frame, text="ID Pelanggan:").grid(
+            row=0, column=0, sticky="w", padx=(0, 6), pady=4
+        )
+        self.customer_id_var = tk.StringVar()
+        entry_cust = ttk.Entry(form_frame, textvariable=self.customer_id_var, width=12)
+        entry_cust.grid(row=0, column=1, sticky="w", padx=(0, 8), pady=4)
+        entry_cust.bind("<Return>", lambda _: self._check_customer())
+        ttk.Button(form_frame, text="Cek Pelanggan", command=self._check_customer).grid(
+            row=0, column=2, sticky="w", pady=4
+        )
+
+        self.customer_status_var = tk.StringVar(value="Masukkan ID pelanggan")
+        lbl_cust_status = ttk.Label(
+            form_frame, textvariable=self.customer_status_var, style="Subtitle.TLabel"
+        )
+        lbl_cust_status.grid(row=0, column=3, sticky="e", padx=(8, 0), pady=4, columnspan=2)
+
+        # 2. Baris Jadwal
+        ttk.Label(form_frame, text="ID Jadwal:").grid(
+            row=1, column=0, sticky="w", padx=(0, 6), pady=4
+        )
+        self.showtime_id_var = tk.StringVar()
+        entry_show = ttk.Entry(form_frame, textvariable=self.showtime_id_var, width=12)
+        entry_show.grid(row=1, column=1, sticky="w", padx=(0, 8), pady=4)
+        entry_show.bind("<Return>", lambda _: self._load_showtime_and_seats())
+        ttk.Button(
+            form_frame, text="Muat Jadwal & Kursi", command=self._load_showtime_and_seats
+        ).grid(row=1, column=2, sticky="w", pady=4)
+
+        self.showtime_status_var = tk.StringVar(value="Masukkan ID jadwal")
+        lbl_show_status = ttk.Label(
+            form_frame, textvariable=self.showtime_status_var, style="Subtitle.TLabel"
+        )
+        lbl_show_status.grid(row=1, column=3, sticky="e", padx=(8, 0), pady=4, columnspan=2)
+
+        # Ringkasan Estimasi & Opsi
+        self.selection_summary_var = tk.StringVar(
+            value="Kursi Dipilih: Belum ada (0 kursi)  •  Estimasi Total: Rp 0.00"
+        )
+
+        # Denah Kursi via SeatMap
+        seat_frame = ttk.LabelFrame(container, text="Denah Kursi Studio", padding=8)
+        seat_frame.pack(fill="both", expand=True, pady=(0, 10))
+
+        self.seat_map = SeatMap(
+            seat_frame,
+            selectable=True,
+            on_selection_change=self._on_seats_selected,
+        )
+        self.seat_map.pack(fill="both", expand=True)
+
+        bottom_frame = ttk.Frame(container)
+        bottom_frame.pack(fill="x", pady=(0, 10))
+        bottom_frame.columnconfigure(0, weight=1)
+
+        ttk.Label(
+            bottom_frame,
+            textvariable=self.selection_summary_var,
+            font=("DejaVu Sans", 10, "bold"),
+            foreground=ACCENT,
+        ).grid(row=0, column=0, sticky="w", pady=(0, 6), columnspan=4)
+
+        # Opsi Durasi & Kode Booking
+        ttk.Label(bottom_frame, text="Hold (Menit):").grid(row=1, column=0, sticky="w", padx=(0, 4))
+        self.expires_in_var = tk.StringVar(value=str(DEFAULT_EXPIRATION_MINUTES))
+        ttk.Entry(bottom_frame, textvariable=self.expires_in_var, width=6).grid(
+            row=1, column=1, sticky="w", padx=(0, 16)
+        )
+
+        ttk.Label(bottom_frame, text="Kode Booking (Opsional):").grid(
+            row=1, column=2, sticky="w", padx=(0, 4)
+        )
+        self.booking_code_var = tk.StringVar()
+        ttk.Entry(bottom_frame, textvariable=self.booking_code_var, width=18).grid(
+            row=1, column=3, sticky="w"
+        )
+
+        # Footer tombol aksi
+        btn_bar = ttk.Frame(container)
+        btn_bar.pack(fill="x")
+        ttk.Button(btn_bar, text="Batal", command=self.destroy).pack(side="right", padx=(8, 0))
+        ttk.Button(
+            btn_bar,
+            text="Proses Reservasi",
+            style="Accent.TButton",
+            command=self._process_reservation,
+        ).pack(side="right")
+
+    def _check_customer(self) -> None:
+        """Memvalidasi ID pelanggan dan menampilkan status aktif/nonaktif."""
+        if self.app.tasks.busy:
+            return
+        val = self.customer_id_var.get().strip()
+        try:
+            cid = validate_id(int(val))
+        except (ValueError, ValidationError):
+            messagebox.showerror(
+                "Input tidak valid",
+                "ID Pelanggan harus berupa bilangan bulat positif.",
+                parent=self,
+            )
+            return
+
+        def work() -> Customer:
+            return self.customer_service.get(cid)
+
+        def on_success(customer: Customer) -> None:
+            self._current_customer = customer
+            if not getattr(customer, "is_active", True):
+                self.customer_status_var.set(f"{customer.username} [NONAKTIF - DITOLAK]")
+            else:
+                self.customer_status_var.set(f"{customer.username} ({customer.email}) [Aktif]")
+
+        self.app.tasks.submit(work, on_success)
+
+    def _load_showtime_and_seats(self) -> None:
+        """Memuat jadwal film dan denah ketersediaan kursi studio."""
+        if self.app.tasks.busy:
+            return
+        val = self.showtime_id_var.get().strip()
+        try:
+            sid = validate_id(int(val))
+        except (ValueError, ValidationError):
+            messagebox.showerror(
+                "Input tidak valid",
+                "ID Jadwal harus berupa bilangan bulat positif.",
+                parent=self,
+            )
+            return
+
+        def work() -> tuple[Showtime, ShowtimeSeatAvailability]:
+            showtime = self.showtime_service.get(sid)
+            availability = self.showtime_service.get_seat_availability(sid)
+            return showtime, availability
+
+        def on_success(result: tuple[Showtime, ShowtimeSeatAvailability]) -> None:
+            showtime, availability = result
+            self._current_showtime = showtime
+            self._current_availability = availability
+
+            start_wib = format_wib(showtime.starts_at)
+            status_text = (
+                f"Studio {showtime.studio_id} • Mulai: {start_wib} • "
+                f"Base: Rp {showtime.base_price:,.2f} ({showtime.status.value})"
+            )
+            self.showtime_status_var.set(status_text)
+            self.seat_map.set_availability(availability)
+            self._update_estimate()
+
+        self.app.tasks.submit(work, on_success)
+
+    def _on_seats_selected(self, selected_ids: list[int]) -> None:
+        """Callback ketika seleksi kursi pada SeatMap berubah."""
+        if not hasattr(self, "seat_map"):
+            return
+        if len(selected_ids) > MAX_SEATS_PER_BOOKING:
+            messagebox.showwarning(
+                "Batas Kursi",
+                f"Maksimal pemesanan adalah {MAX_SEATS_PER_BOOKING} kursi per transaksi.",
+                parent=self,
+            )
+            # Batalkan pilihan kursi terakhir yang melampaui kuota
+            if selected_ids:
+                extra_sid = selected_ids[-1]
+                if extra_sid in self.seat_map._seat_buttons:
+                    self.seat_map._seat_buttons[extra_sid].invoke()
+        self._update_estimate()
+
+    def _update_estimate(self) -> None:
+        """Memperbarui estimasi total biaya tampilan GUI."""
+        if not hasattr(self, "seat_map") or not hasattr(self, "selection_summary_var"):
+            return
+        labels = self.seat_map.selected_labels()
+        seat_ids = self.seat_map.selected_seat_ids()
+        count = len(seat_ids)
+        price = self._current_showtime.base_price if self._current_showtime else Decimal("0")
+        total_estimate = price * Decimal(count)
+        label_text = ", ".join(labels) if labels else "Belum ada"
+        self.selection_summary_var.set(
+            f"Kursi Dipilih: {label_text} ({count} kursi)  •  "
+            f"Estimasi Total: Rp {total_estimate:,.2f}"
+        )
+
+    def _process_reservation(self) -> None:
+        """Validasi form dan pengiriman transaksi reservasi atomik ke database."""
+        if self.app.tasks.busy:
+            return
+
+        cust_val = self.customer_id_var.get().strip()
+        show_val = self.showtime_id_var.get().strip()
+        exp_val = self.expires_in_var.get().strip()
+        code_val = self.booking_code_var.get().strip()
+
+        try:
+            cid = validate_id(int(cust_val))
+        except (ValueError, ValidationError):
+            messagebox.showerror(
+                "Input tidak valid",
+                "ID Pelanggan harus berupa bilangan bulat positif.",
+                parent=self,
+            )
+            return
+
+        try:
+            sid = validate_id(int(show_val))
+        except (ValueError, ValidationError):
+            messagebox.showerror(
+                "Input tidak valid",
+                "ID Jadwal harus berupa bilangan bulat positif.",
+                parent=self,
+            )
+            return
+
+        selected_seats = self.seat_map.selected_seat_ids()
+        if not selected_seats:
+            messagebox.showerror(
+                "Pilihan Kursi Kosong",
+                "Pilih minimal 1 kursi pada denah studio sebelum memproses reservasi.",
+                parent=self,
+            )
+            return
+
+        if len(selected_seats) > MAX_SEATS_PER_BOOKING:
+            messagebox.showerror(
+                "Kuota Terlampaui",
+                f"Maksimal pemesanan adalah {MAX_SEATS_PER_BOOKING} kursi.",
+                parent=self,
+            )
+            return
+
+        try:
+            expires_min = validate_expiration_minutes(int(exp_val))
+        except (ValueError, ValidationError) as exc:
+            messagebox.showerror("Durasi tidak valid", str(exc), parent=self)
+            return
+
+        booking_code = None
+        if code_val:
+            try:
+                booking_code = validate_booking_code(code_val)
+            except ValidationError as exc:
+                messagebox.showerror("Kode Booking tidak valid", str(exc), parent=self)
+                return
+
+        def work() -> BookingWithTickets:
+            return self.booking_service.create_reservation(
+                customer_id=cid,
+                showtime_id=sid,
+                seat_ids=selected_seats,
+                expires_in_minutes=expires_min,
+                booking_code=booking_code,
+            )
+
+        def on_success(result: BookingWithTickets) -> None:
+            messagebox.showinfo(
+                "Reservasi Berhasil",
+                f"Pemesanan tiket berhasil dibuat!\n\n"
+                f"Kode Booking: {result.booking.booking_code}\n"
+                f"Total Biaya Resmi: Rp {result.booking.total_amount:,.2f}\n"
+                f"Batas Waktu Hold: {format_wib(result.booking.expires_at)}\n"
+                f"Jumlah Tiket: {len(result.tickets)} tiket",
+                parent=self,
+            )
+            if self.on_created is not None:
+                self.on_created(result)
+            self.destroy()
+
+        self.app.tasks.submit(work, on_success)
 
 
 class BookingsPage(ttk.Frame):
@@ -487,9 +813,5 @@ class BookingsPage(ttk.Frame):
         self.app.tasks.submit(work, on_success)
 
     def new_reservation(self) -> None:
-        """Akan dihubungkan dengan CreateReservationDialog pada Commit 2."""
-        messagebox.showinfo(
-            "Reservasi Tiket",
-            "Dialog reservasi tiket interaktif sedang dipersiapkan.",
-            parent=self,
-        )
+        """Membuka dialog pembuatan reservasi tiket baru terintegrasi SeatMap."""
+        CreateReservationDialog(self, self.app, lambda _: self.load(reset=True))
