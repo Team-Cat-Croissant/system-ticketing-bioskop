@@ -2,12 +2,15 @@
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
 from cinema_ticketing.core.enums import BookingStatus, TicketStatus
 from cinema_ticketing.core.exceptions import ValidationError
 from cinema_ticketing.modules.bookings.models import Booking, BookingWithTickets, Ticket
+from cinema_ticketing.modules.bookings.repository import BookingRepository
+from cinema_ticketing.modules.bookings.service import BookingService
 from cinema_ticketing.modules.bookings.validators import (
     generate_booking_code,
     validate_booking_code,
@@ -156,3 +159,35 @@ class TestBookingValidators:
     def test_validate_expiration_minutes_invalid(self, invalid_min) -> None:
         with pytest.raises(ValidationError):
             validate_expiration_minutes(invalid_min)  # type: ignore
+
+
+class TestBookingServiceAndRepositoryStatusQuery:
+    def test_booking_repository_list_by_status_query(self) -> None:
+        conn = Mock()
+        repo = BookingRepository(conn)
+        repo._fetch_all = Mock(return_value=[])
+
+        repo.list_by_status(BookingStatus.PENDING, limit=25, offset=50)
+        assert repo._fetch_all.called
+        query, params = repo._fetch_all.call_args[0]
+        assert "WHERE status = %s" in query
+        assert params == (BookingStatus.PENDING.value, 25, 50)
+
+    def test_booking_service_list_by_status_dispatches_to_repository(self) -> None:
+        db = MagicMock()
+        conn = Mock()
+        db.transaction.return_value.__enter__.return_value = conn
+        service = BookingService(db)
+
+        mock_repo = Mock()
+        dummy = make_booking(status=BookingStatus.PAID)
+        mock_repo.list_by_status.return_value = [dummy]
+        service.repository_type = Mock(return_value=mock_repo)
+
+        results = service.list_by_status(BookingStatus.PAID, limit=10, offset=0)
+        assert results == [dummy]
+        mock_repo.list_by_status.assert_called_with(BookingStatus.PAID, limit=10, offset=0)
+
+        results_str = service.list_by_status("PAID", limit=5, offset=2)
+        assert results_str == [dummy]
+        mock_repo.list_by_status.assert_called_with(BookingStatus.PAID, limit=5, offset=2)

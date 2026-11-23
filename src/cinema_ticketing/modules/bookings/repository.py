@@ -74,6 +74,22 @@ class BookingRepository(SQLRepository[Booking]):
             (customer_id, limit, offset),
         )
 
+    def list_by_status(
+        self, status: BookingStatus, *, limit: int = 100, offset: int = 0
+    ) -> list[Booking]:
+        """Mengambil daftar pemesanan berdasarkan status booking."""
+        _validate_pagination(limit, offset)
+        return self._fetch_all(
+            f"""
+            SELECT {BOOKING_COLUMNS}
+            FROM bookings
+            WHERE status = %s
+            ORDER BY booking_id DESC
+            LIMIT %s OFFSET %s
+            """,
+            (status.value, limit, offset),
+        )
+
     def create(
         self,
         customer_id: int,

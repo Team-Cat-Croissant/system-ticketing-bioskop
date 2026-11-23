@@ -36,6 +36,24 @@ class CustomerRepository(SQLRepository[Customer]):
             (email,),
         )
 
+    def list_recent(self, *, limit: int = 5, active_only: bool = True) -> list[Customer]:
+        """Mengambil daftar pelanggan terbaru (diurutkan berdasarkan customer_id DESC)."""
+        validate_pagination(limit, 0)
+        clauses = []
+        if active_only:
+            clauses.append("is_active = TRUE")
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        return self._fetch_all(
+            f"""
+            SELECT customer_id, username, email, phone, created_at, is_active
+            FROM customers
+            {where}
+            ORDER BY customer_id DESC
+            LIMIT %s
+            """,
+            (limit,),
+        )
+
     def create(self, username: str, email: str, phone: str | None = None) -> Customer:
         customer = self._fetch_one(
             """

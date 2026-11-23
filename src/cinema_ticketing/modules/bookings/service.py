@@ -184,6 +184,16 @@ class BookingService(ReadService[Booking]):
                 customer_id, limit=limit, offset=offset
             )
 
+    def list_by_status(
+        self, status: BookingStatus | str, *, limit: int = 100, offset: int = 0
+    ) -> list[Booking]:
+        """Mengambil daftar pemesanan berdasarkan status (PENDING, PAID, CANCELLED, EXPIRED)."""
+        valid_status = BookingStatus(status)
+        with self._database.transaction() as connection:
+            return self.repository_type(connection).list_by_status(
+                valid_status, limit=limit, offset=offset
+            )
+
     def cancel_reservation(self, booking_id: int) -> BookingWithTickets:
         """Membatalkan reservasi booking (PENDING) dan membebaskan kursi tiket."""
         with self._database.transaction() as connection:
