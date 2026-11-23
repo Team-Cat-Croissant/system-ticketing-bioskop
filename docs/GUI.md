@@ -68,14 +68,13 @@ permintaan kembali. GUI tidak menampilkan detail exception database/kredensial.
 | Anggota | Direktori/komponen | Pekerjaan |
 |---|---|---|
 | Yusep | `app.py`, `navigation.py`, `theme.py`, `tasks.py`, `components/table.py`, `pages/customers.py` | Kerangka, integrasi, komponen bersama, Customer/Profile; implementasi lokal tersedia |
-| Falih | Rencana: `pages/cinemas.py`, `pages/movies.py`, `pages/showtimes.py`, `components/seat_map.py` | Bioskop/studio/kursi, film/jadwal, serta komponen denah studio |
-| Adam | Rencana: `pages/bookings.py`, `pages/tickets.py` | Pilih customer/jadwal/kursi, reservasi, detail tiket, cancel/expiry |
+| Falih | `pages/cinemas.py`, `pages/movies.py`, `pages/showtimes.py`, `components/seat_map.py` | Bioskop/studio/kursi, film/jadwal, serta komponen denah studio; tersedia di main |
+| Adam | `pages/bookings.py` | Riwayat pemesanan, pencarian deterministik, detail tiket, cancel/expiry, dan reservasi terintegrasi SeatMap; implementasi pada branch `feature/booking-gui` |
 | Dimas | `pages/payments.py`, `pages/reports.py` | Pembayaran, retry/riwayat, filter tanggal dan empat laporan; implementasi tersedia |
 
-Path relatif terhadap `src/cinema_ticketing/gui/`. Halaman domain Falih dan Adam saat ini
-hanya menampilkan penanda **belum tersedia**; GUI mereka belum diimplementasikan.
-Falih menyediakan komponen denah; Adam menghubungkannya dengan pemilihan/ketersediaan
-kursi saat reservasi.
+Path relatif terhadap `src/cinema_ticketing/gui/`. Seluruh halaman domain kini telah
+diimplementasikan dan terintegrasi pada registrasi `CinemaApp`. Falih menyediakan
+komponen denah `SeatMap`; Adam menghubungkannya dengan pemilihan/ketersediaan kursi saat reservasi.
 
 ## Bagian Dimas yang tersedia
 
@@ -123,6 +122,46 @@ tabel menjelaskan hal tersebut. Waktu mulai pada laporan okupansi ditampilkan da
 Filter baru diterapkan setelah **Tampilkan** atau Enter. Jika query gagal, tabel dan
 periode hasil sebelumnya dipertahankan; hasil kosong menghapus baris sebelumnya.
 
+## Bagian Adam yang tersedia
+
+Menu **Booking & Tiket** (`BookingsPage`) menyediakan pengelolaan transaksi pemesanan tiket bioskop
+dengan alur sebagai berikut:
+
+- **Tabel Riwayat Booking**: Komponen `DataTable` menampilkan kolom ID Booking, Kode Booking,
+  ID Pelanggan, Total Biaya (Rp), Status, dan Batas Waktu Hold (WIB).
+- **Paginasi Fetch PAGE_SIZE + 1**: Mengambil 26 data per query untuk mengecek ketersediaan data berikutnya
+  tanpa query COUNT terpisah. Tombol **Berikutnya** aktif jika terdapat lebih dari 25 baris.
+  Jika pengguna berada pada halaman yang ternyata kosong (misalnya karena data terhapus/berubah), sistem
+  secara otomatis melakukan *fallback* mundur ke halaman sebelumnya agar pengguna tidak terjebak.
+- **Pencarian Deterministik 4 Mode**: Dropdown mode filter menyediakan pilihan:
+  1. `Semua`: Menampilkan seluruh data dengan paginasi normal.
+  2. `Kode Booking`: Pencarian unik kode booking melalui `BookingService.get_by_code()`.
+  3. `ID Pelanggan`: Menampilkan seluruh riwayat booking milik pelanggan tertentu via `BookingService.list_by_customer()`.
+  4. `ID Booking`: Pencarian spesifik ID booking via `BookingService.get_detail()`.
+  Input divalidasi format bilangannya terlebih dahulu di thread GUI sebelum query dikirim ke service.
+  Jika data tidak ditemukan (`NotFoundError`), tabel mengosongkan baris tanpa melempar crash.
+- **Detail Booking & Tiket (`BookingDetailDialog`)**: Dialog modal menampilkan informasi lengkap
+  transaksi serta tabel `DataTable` seluruh tiket di dalam booking tersebut (ID Tiket, ID Kursi,
+  Harga Snapshot tiket saat dipesan, Status Tiket, dan Waktu Terbit tiket dalam format WIB).
+- **Aksi Siklus Hidup Booking**:
+  1. **Batalkan Reservasi**: Hanya aktif untuk booking dengan status `PENDING`. Menampilkan dialog konfirmasi
+     `askyesno` sebelum memanggil `BookingService.cancel_reservation()`. Kursi yang dipesan otomatis dibebaskan kembali.
+  2. **Kedaluwarsakan**: Tombol hanya aktif jika booking berstatus `PENDING` dan telah melewati batas waktu
+     `expires_at`. Sistem menggunakan fungsi `is_booking_expired()` yang menormalisasi perbandingan ke datetime
+     UTC-aware untuk mencegah error inkonsistensi zona waktu.
+  3. **Bersihkan Kedaluwarsa**: Tombol pada toolbar untuk mengeksekusi batch cleaner
+     `BookingService.expire_stale_bookings(limit=100)` guna memperbarui seluruh booking kedaluwarsa secara berkala.
+- **Form Reservasi Baru (`CreateReservationDialog`)**:
+  1. Verifikasi ID Pelanggan via `CustomerService.get()` (menolak reservasi jika status pelanggan nonaktif).
+  2. Pemuatan jadwal via `ShowtimeService.get()` dan denah kursi via `ShowtimeService.get_seat_availability()`.
+  3. Denah kursi interaktif menggunakan komponen `SeatMap` milik Falih dengan mode `selectable=True`.
+     Pengguna dapat memilih 1 hingga 10 kursi per transaksi (`MAX_SEATS_PER_BOOKING = 10`).
+  4. Menampilkan estimasi harga total secara realtime pada antarmuka GUI, sementara perhitungan harga
+     otoritatif dan snapshot harga tiket tetap sepenuhnya dihitung oleh `BookingService` di database.
+  5. Validasi durasi hold tiket `expires_in_minutes` (default 15 menit) dan custom `booking_code` (opsional).
+  6. Transaksi atomik pembuatan booking dan tiket: jika terjadi bentrok kursi dengan pemesan lain
+     (`ConflictError`), sistem menangani error secara elegan dengan menampilkan notifikasi kesalahan tanpa menutup form.
+
 ## Kontrak integrasi halaman
 
 1. Satu aplikasi memiliki satu `Tk()` dan satu `mainloop()`, dikelola `CinemaApp`.
@@ -166,6 +205,8 @@ Koordinasikan perubahan komponen bersama dengan Yusep.
 
 ```bash
 python -m pytest tests/unit/test_gui.py -q
+python -m pytest tests/unit/test_gui_cinemas_movies.py -q
+python -m pytest tests/unit/test_gui_bookings.py -q
 python -m pytest tests/unit/test_gui_payments_reports.py -q
 python -m pytest tests/integration/test_gui_payments_reports.py -q
 python -m pytest tests/unit -q
@@ -192,3 +233,12 @@ laporan. Database tes dihapus setelah selesai. Ruff lint/format lolos.
 Daftar pembayaran, form simulasi, dan keempat laporan juga ditinjau secara visual
 menggunakan data dummy pada database preview terpisah yang kemudian dihapus.
 Tes widget dan integration test dilewati jika display atau `TEST_DATABASE_URL` tidak tersedia.
+
+Verifikasi bagian Adam, 23 November 2026: seluruh **389 unit test lulus**, termasuk 14 tes
+GUI Booking & Tiket pada `tests/unit/test_gui_bookings.py` dan 2 skipped (display). Suite
+mencakup pengujian helper waktu (WIB dan timezone-aware), pembacaan data dan paginasi
+`PAGE_SIZE + 1`, penanganan fallback halaman kosong, 4 mode filter deterministik, pembukaan
+dialog detail tiket, aksi pembatalan reservasi, validasi waktu kedaluwarsa, pembersihan batch
+stale bookings, serta alur form reservasi baru terintegrasi komponen `SeatMap` asli
+menggunakan interaksi `.invoke()` dan penanganan `ConflictError`. Ruff lint dan format
+lolos bersih di 118 files.

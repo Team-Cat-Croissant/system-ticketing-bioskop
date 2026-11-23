@@ -1,18 +1,16 @@
 """Unit test GUI Booking & Tiket: riwayat, filter deterministik, detail, aksi, dan reservasi."""
 
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-import tkinter as tk
 from unittest.mock import Mock
 
 import pytest
 
 from cinema_ticketing.core.enums import BookingStatus, ShowtimeStatus, TicketStatus
-from cinema_ticketing.core.exceptions import ConflictError, NotFoundError, ValidationError
+from cinema_ticketing.core.exceptions import ConflictError, NotFoundError
 from cinema_ticketing.gui.components.seat_map import SeatMap
 from cinema_ticketing.gui.pages import bookings as bookings_page
 from cinema_ticketing.gui.pages.bookings import (
-    BookingsPage,
     CreateReservationDialog,
     format_wib,
     is_booking_expired,
@@ -156,10 +154,23 @@ def test_format_wib_handles_none_and_timezones():
 
 @pytest.fixture
 def bookings_gui(monkeypatch):
-    pytest.importorskip("tkinter")
+    tk = pytest.importorskip("tkinter")
     from cinema_ticketing.gui import app as app_module
+    from cinema_ticketing.gui.pages import customers as customers_page
+
+    try:
+        probe = tk.Tk()
+    except tk.TclError as exc:
+        pytest.skip(f"Display Tkinter tidak tersedia: {exc}")
+    probe.destroy()
+
+    cust_init_svc = Mock()
+    cust_init_svc.list.return_value = []
+    monkeypatch.setattr(customers_page, "CustomerService", lambda _: cust_init_svc)
+    monkeypatch.setattr(customers_page, "ProfileService", lambda _: Mock())
 
     booking_service = Mock()
+    booking_service.list.return_value = []
     ticket_service = Mock()
     customer_service = Mock()
     showtime_service = Mock()
@@ -171,33 +182,32 @@ def bookings_gui(monkeypatch):
 
     errors = Mock()
     monkeypatch.setattr(app_module.messagebox, "showerror", errors)
+    monkeypatch.setattr(bookings_page.messagebox, "showerror", errors)
     monkeypatch.setattr(bookings_page.messagebox, "showinfo", Mock())
     monkeypatch.setattr(bookings_page.messagebox, "showwarning", Mock())
     monkeypatch.setattr(bookings_page.messagebox, "askyesno", Mock(return_value=True))
 
-    try:
-        app = app_module.CinemaApp(Mock())
-    except tk.TclError as exc:
-        pytest.skip(f"Display Tkinter tidak tersedia: {exc}")
-
+    app = app_module.CinemaApp(Mock())
     app.withdraw()
-    page = BookingsPage(app, app)
-    app.navigation._pages["bookings"] = page
+    drain(app, app.tasks)
 
-    yield {
-        "app": app,
-        "page": page,
-        "bookings": booking_service,
-        "tickets": ticket_service,
-        "customers": customer_service,
-        "showtimes": showtime_service,
-        "errors": errors,
-    }
+    app.navigation.show("bookings")
+    drain(app, app.tasks)
+    page = app.navigation._pages["bookings"]
 
     try:
-        app.destroy()
-    except tk.TclError:
-        pass
+        yield {
+            "app": app,
+            "page": page,
+            "bookings": booking_service,
+            "tickets": ticket_service,
+            "customers": customer_service,
+            "showtimes": showtime_service,
+            "errors": errors,
+        }
+    finally:
+        drain(app, app.tasks)
+        app.close()
 
 
 def test_bookings_page_initial_load(bookings_gui):
@@ -524,4 +534,4 @@ def test_create_reservation_conflict_error_handling(bookings_gui):
 
     # Verifikasi error dialog muncul dan popup error ditangani
     assert env["errors"].called
-
+    dialog.destroy()
