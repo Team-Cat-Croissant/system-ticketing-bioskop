@@ -25,6 +25,7 @@ from cinema_ticketing.shared.service import ReadService
 
 class TicketService(ReadService[Ticket]):
     """Service untuk membaca data tiket bioskop (subclass dari ReadService[Ticket])."""
+
     repository_type = TicketRepository
 
     def list_by_booking(self, booking_id: int) -> list[Ticket]:
@@ -44,6 +45,7 @@ class BookingService(ReadService[Booking]):
     Subclass ReadService[Booking] yang mengenkapsulasi transaksi atomic (ACID)
     serta koordinasi antarmodul (Customer, Showtime, Seat).
     """
+
     repository_type = BookingRepository
     ticket_repository_type = TicketRepository
 

@@ -158,6 +158,7 @@ class TicketRepository(SQLRepository[Ticket]):
 
     Mengenkapsulasi operasi database tiket termasuk batch insert dan update massal.
     """
+
     model = Ticket
     get_query = f"""
         SELECT {TICKET_COLUMNS}

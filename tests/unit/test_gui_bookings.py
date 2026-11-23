@@ -187,7 +187,10 @@ def bookings_gui(monkeypatch):
     monkeypatch.setattr(bookings_page.messagebox, "showwarning", Mock())
     monkeypatch.setattr(bookings_page.messagebox, "askyesno", Mock(return_value=True))
 
-    app = app_module.CinemaApp(Mock())
+    try:
+        app = app_module.CinemaApp(Mock())
+    except tk.TclError as exc:
+        pytest.skip(f"Display Tkinter tidak dapat membuat interpreter: {exc}")
     app.withdraw()
     drain(app, app.tasks)
 
@@ -281,22 +284,35 @@ def test_bookings_search_deterministic_modes(bookings_gui):
     drain(env["app"], env["app"].tasks)
     assert len(env["page"]._rows) == 0
 
-    # 3. Mode ID Pelanggan
+    # 3. Mode ID Cust (sebelumnya ID Pelanggan)
     env["bookings"].list_by_customer.return_value = [dummy]
-    env["page"].filter_type.set("ID Pelanggan")
+    env["page"].filter_type.set("ID Cust")
     env["page"].query_var.set("88")
     env["page"].load(reset=True)
     drain(env["app"], env["app"].tasks)
     env["bookings"].list_by_customer.assert_called_with(88, limit=26, offset=0)
     assert len(env["page"]._rows) == 1
 
-    # 4. Mode ID Booking
+    # 4. Mode ID (sebelumnya ID Booking)
     env["bookings"].get_detail.return_value = dummy_detail
-    env["page"].filter_type.set("ID Booking")
+    env["page"].filter_type.set("ID")
     env["page"].query_var.set("1")
     env["page"].load(reset=True)
     drain(env["app"], env["app"].tasks)
     env["bookings"].get_detail.assert_called_with(1)
+    assert len(env["page"]._rows) == 1
+
+    # 5. Mode Status (fitur baru)
+    env["bookings"].list_by_status.return_value = [dummy]
+    env["page"].filter_type.set("Status")
+    env["page"]._on_filter_type_changed()
+    drain(env["app"], env["app"].tasks)
+    assert env["page"].combo_status.winfo_manager() == "grid"
+    assert env["page"].entry_query.winfo_manager() == ""
+    env["page"].status_var.set("PAID")
+    env["page"].load(reset=True)
+    drain(env["app"], env["app"].tasks)
+    env["bookings"].list_by_status.assert_called_with(status="PAID", limit=26, offset=0)
     assert len(env["page"]._rows) == 1
 
 
@@ -304,7 +320,7 @@ def test_bookings_reset_search(bookings_gui):
     env = bookings_gui
     env["bookings"].list.return_value = [make_dummy_booking(1)]
 
-    env["page"].filter_type.set("ID Pelanggan")
+    env["page"].filter_type.set("ID Cust")
     env["page"].query_var.set("88")
     env["page"].reset_search()
     drain(env["app"], env["app"].tasks)

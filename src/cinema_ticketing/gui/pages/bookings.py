@@ -27,7 +27,8 @@ from cinema_ticketing.modules.movies.service import ShowtimeService
 
 PAGE_SIZE = 25
 WIB = timezone(timedelta(hours=7), "WIB")
-SEARCH_MODES = ["Semua", "Kode Booking", "ID Pelanggan", "ID Booking"]
+SEARCH_MODES = ["Semua", "ID", "Kode Booking", "ID Cust", "Status"]
+STATUS_OPTIONS = ["PENDING", "PAID", "CANCELLED", "EXPIRED"]
 
 
 def is_booking_expired(expires_at: datetime, reference_time: datetime | None = None) -> bool:
@@ -484,6 +485,16 @@ class BookingsPage(ttk.Frame):
         self.entry_query.grid(row=0, column=1, columnspan=2, sticky="ew", padx=(0, 8))
         self.entry_query.bind("<Return>", lambda _: self.load(reset=True))
 
+        self.status_var = tk.StringVar(value="PENDING")
+        self.combo_status = ttk.Combobox(
+            toolbar,
+            textvariable=self.status_var,
+            values=STATUS_OPTIONS,
+            state="readonly",
+            width=14,
+        )
+        self.combo_status.bind("<<ComboboxSelected>>", lambda _: self.load(reset=True))
+
         ttk.Button(toolbar, text="Cari", command=lambda: self.load(reset=True)).grid(
             row=0, column=3, padx=(0, 8)
         )
@@ -568,11 +579,21 @@ class BookingsPage(ttk.Frame):
             self.load()
 
     def _on_filter_type_changed(self) -> None:
-        """Mengatur placeholder atau fokus saat tipe filter diubah."""
+        """Mengatur tampilan input saat tipe filter diubah."""
         mode = self.filter_type.get()
-        if mode == "Semua":
+        if mode == "Status":
+            self.entry_query.grid_remove()
+            self.combo_status.grid(row=0, column=1, columnspan=2, sticky="ew", padx=(0, 8))
+            self.load(reset=True)
+        elif mode == "Semua":
+            self.combo_status.grid_remove()
+            self.entry_query.grid(row=0, column=1, columnspan=2, sticky="ew", padx=(0, 8))
             self.query_var.set("")
             self.load(reset=True)
+        else:
+            self.combo_status.grid_remove()
+            self.entry_query.grid(row=0, column=1, columnspan=2, sticky="ew", padx=(0, 8))
+            self.entry_query.focus_set()
 
     def load(self, *, reset: bool = False, offset: int | None = None) -> None:
         """Memuat data booking dengan pola Fetch PAGE_SIZE + 1 dan penanganan halaman kosong."""
@@ -581,11 +602,12 @@ class BookingsPage(ttk.Frame):
 
         mode = self.filter_type.get()
         raw_query = self.query_var.get().strip()
-        query = raw_query if reset else self._filter_query
+        status_val = self.status_var.get().strip()
+        query = status_val if mode == "Status" else raw_query if reset else self._filter_query
         target_offset = 0 if reset else self.offset if offset is None else max(0, offset)
 
         # Pre-validasi input sebelum query ke database
-        if mode == "ID Pelanggan" and query:
+        if mode == "ID Cust" and query:
             try:
                 customer_id = validate_id(int(query))
             except (ValueError, ValidationError):
@@ -595,7 +617,7 @@ class BookingsPage(ttk.Frame):
                     parent=self,
                 )
                 return
-        elif mode == "ID Booking" and query:
+        elif mode == "ID" and query:
             try:
                 booking_id = validate_id(int(query))
             except (ValueError, ValidationError):
@@ -610,17 +632,24 @@ class BookingsPage(ttk.Frame):
             booking_id = None
 
         def work() -> list[Booking]:
+            if mode == "Status":
+                try:
+                    return self.service.list_by_status(
+                        status=query, limit=PAGE_SIZE + 1, offset=target_offset
+                    )
+                except (ValueError, ValidationError):
+                    return []
             if mode == "Kode Booking" and query:
                 try:
                     detail = self.service.get_by_code(query)
                     return [detail.booking]
                 except NotFoundError:
                     return []
-            if mode == "ID Pelanggan" and customer_id is not None:
+            if mode == "ID Cust" and customer_id is not None:
                 return self.service.list_by_customer(
                     customer_id, limit=PAGE_SIZE + 1, offset=target_offset
                 )
-            if mode == "ID Booking" and booking_id is not None:
+            if mode == "ID" and booking_id is not None:
                 try:
                     detail = self.service.get_detail(booking_id)
                     return [detail.booking]
@@ -680,7 +709,8 @@ class BookingsPage(ttk.Frame):
         if not self.app.tasks.busy:
             self.filter_type.set("Semua")
             self.query_var.set("")
-            self.load(reset=True)
+            self.status_var.set("PENDING")
+            self._on_filter_type_changed()
 
     def selected_booking(self) -> Booking | None:
         """Mengambil data model booking yang sedang dipilih pada tabel."""
