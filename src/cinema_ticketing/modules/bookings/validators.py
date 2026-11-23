@@ -1,11 +1,18 @@
+"""Validator domain Booking & Ticket untuk memastikan integritas data sebelum diproses Service."""
+
 import re
 import secrets
 from datetime import UTC, datetime
 
 from cinema_ticketing.core.exceptions import ValidationError
 
+# Pola regex kode booking: 4–32 karakter alfanumerik kapital, strip, atau underscore.
 BOOKING_CODE_PATTERN = re.compile(r"^[A-Z0-9_-]{4,32}$")
+
+# Batas kuota maksimal kursi yang dapat dipesan dalam satu transaksi pemesanan.
 MAX_SEATS_PER_BOOKING = 10
+
+# Durasi standar (menit) penahanan kursi (hold) sebelum kedaluwarsa otomatis.
 DEFAULT_EXPIRATION_MINUTES = 15
 
 
@@ -17,7 +24,7 @@ def generate_booking_code() -> str:
 
 
 def validate_booking_code(value: str) -> str:
-    """Validasi kode booking format uppercase alphanumeric dengan panjang 4–32 karakter."""
+    """Validasi format kode booking (4–32 karakter alfanumerik kapital, strip, atau underscore)."""
     if not isinstance(value, str):
         raise ValidationError("Kode booking harus berupa teks.")
     code = value.strip().upper()
@@ -32,7 +39,7 @@ def validate_booking_code(value: str) -> str:
 def validate_seat_selection(
     seat_ids: list[int], *, max_seats: int = MAX_SEATS_PER_BOOKING
 ) -> list[int]:
-    """Validasi pilihan kursi: tidak kosong, tidak duplikat, dan dalam batas kuota."""
+    """Validasi pilihan kursi: tidak boleh kosong, tidak boleh duplikat, dan dalam kuota batas."""
     if not isinstance(seat_ids, (list, tuple, set)):
         raise ValidationError("Daftar kursi harus berupa list atau kumpulan bilangan bulat.")
 
@@ -54,7 +61,7 @@ def validate_seat_selection(
 
 
 def validate_expiration_minutes(minutes: int) -> int:
-    """Validasi masa aktif hold reservasi sebelum batas kadaluarsa (1–60 menit)."""
+    """Validasi durasi hold reservasi tiket (harus bilangan bulat 1–60 menit)."""
     if not isinstance(minutes, int) or isinstance(minutes, bool) or not 1 <= minutes <= 60:
         raise ValidationError(
             "Durasi hold reservasi harus berupa bilangan bulat antara 1–60 menit."

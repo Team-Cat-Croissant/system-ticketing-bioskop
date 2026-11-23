@@ -1,4 +1,4 @@
-"""Halaman Booking & Tiket: riwayat transaksi, pencarian, detail, cancel, dan expiry."""
+"""Desktop GUI Tkinter + ttk untuk modul Booking & Ticket."""
 
 import tkinter as tk
 from collections.abc import Callable
@@ -47,8 +47,10 @@ def format_wib(dt: datetime | None) -> str:
 
 
 class BookingDetailDialog(tk.Toplevel):
-    """Dialog modal menampilkan rincian booking dan daftar tiket di dalamnya."""
+    """Dialog modal rincian booking dan tiket (subclass tk.Toplevel).
 
+    Menerima agregat BookingWithTickets untuk menampilkan informasi transaksi dan tabel tiket.
+    """
     def __init__(self, parent, detail: BookingWithTickets) -> None:
         super().__init__(parent)
         self.title(f"Detail Booking • {detail.booking.booking_code}")
@@ -118,8 +120,11 @@ class BookingDetailDialog(tk.Toplevel):
 
 
 class CreateReservationDialog(tk.Toplevel):
-    """Dialog modal pembuatan reservasi tiket bioskop terintegrasi SeatMap."""
+    """Dialog modal pembuatan reservasi tiket (subclass tk.Toplevel).
 
+    Menerapkan Composition dengan komponen SeatMap untuk pemilihan kursi interaktif
+    serta callback on_created untuk notifikasi ke halaman induk.
+    """
     def __init__(
         self,
         parent,
@@ -430,8 +435,10 @@ class CreateReservationDialog(tk.Toplevel):
 
 
 class BookingsPage(ttk.Frame):
-    """Halaman utama pengelolaan riwayat pemesanan tiket bioskop."""
+    """Halaman riwayat pemesanan tiket bioskop (subclass ttk.Frame).
 
+    Mengenkapsulasi navigasi pagination, pencarian, aksi pembatalan, dan integrasi TaskRunner.
+    """
     def __init__(self, parent, app) -> None:
         super().__init__(parent, padding=28)
         self.app = app
