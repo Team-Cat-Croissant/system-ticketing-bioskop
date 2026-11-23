@@ -35,7 +35,7 @@ tersedia di [GUI.md](GUI.md).
 |---|---|---|
 | Yusep | Jendela utama, sidebar/navigasi, tema ttk, worker database, komponen tabel, halaman Customer/Profile lengkap | Implementasi lokal pada `feature/customer-gui`; menunggu review |
 | Falih | Pengelolaan cinema/studio/seat, movie/showtime, komponen denah kursi | Implementasi pada `feature/cinema-showtime-gui` (digabung ke `main` pada PR #10) |
-| Adam | Alur reservasi, pemilihan kursi terintegrasi SeatMap, detail/riwayat booking dan tiket, cancel/expiry | Implementasi pada `feature/booking-gui` (`ad8f561`, `7c629fc`, `6711f46`); 14 unit tests lulus |
+| Adam | Alur reservasi, pemilihan kursi terintegrasi SeatMap, detail/riwayat booking dan tiket, cancel/expiry; revisi filter selaras kolom, filter Status dinamis, email typeahead & cascading showtimes pada modal reservasi | Implementasi & revisi pada `feature/booking-gui` (`7637966`, `d5679bd`, `dab229d`); seluruh unit tests (14 GUI, 98 backend) lulus |
 | Dimas | Pembayaran, retry/riwayat, serta empat laporan dengan filter tanggal | Implementasi pada `feature/payment-report-gui`; menunggu review |
 
 GUI menggunakan service yang sudah ada; tidak menambah skema atau mengganti CLI.

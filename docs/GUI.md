@@ -133,11 +133,13 @@ dengan alur sebagai berikut:
   tanpa query COUNT terpisah. Tombol **Berikutnya** aktif jika terdapat lebih dari 25 baris.
   Jika pengguna berada pada halaman yang ternyata kosong (misalnya karena data terhapus/berubah), sistem
   secara otomatis melakukan *fallback* mundur ke halaman sebelumnya agar pengguna tidak terjebak.
-- **Pencarian Deterministik 4 Mode**: Dropdown mode filter menyediakan pilihan:
+- **Pencarian Deterministik & Filter Status**: Dropdown mode filter diselaraskan dengan nama kolom tabel:
   1. `Semua`: Menampilkan seluruh data dengan paginasi normal.
-  2. `Kode Booking`: Pencarian unik kode booking melalui `BookingService.get_by_code()`.
-  3. `ID Pelanggan`: Menampilkan seluruh riwayat booking milik pelanggan tertentu via `BookingService.list_by_customer()`.
-  4. `ID Booking`: Pencarian spesifik ID booking via `BookingService.get_detail()`.
+  2. `ID`: Pencarian spesifik ID booking (kolom ID) via `BookingService.get_detail()`.
+  3. `Kode Booking`: Pencarian unik kode booking melalui `BookingService.get_by_code()`.
+  4. `ID Cust`: Menampilkan seluruh riwayat booking milik pelanggan tertentu via `BookingService.list_by_customer()`.
+  5. `Status`: Filter dinamis status transaksi (`PENDING`, `PAID`, `CANCELLED`, `EXPIRED`) via `BookingService.list_by_status()`.
+     Saat mode `Status` dipilih, input query teks digantikan otomatis oleh combobox status transaksi.
   Input divalidasi format bilangannya terlebih dahulu di thread GUI sebelum query dikirim ke service.
   Jika data tidak ditemukan (`NotFoundError`), tabel mengosongkan baris tanpa melempar crash.
 - **Detail Booking & Tiket (`BookingDetailDialog`)**: Dialog modal menampilkan informasi lengkap
@@ -152,9 +154,17 @@ dengan alur sebagai berikut:
   3. **Bersihkan Kedaluwarsa**: Tombol pada toolbar untuk mengeksekusi batch cleaner
      `BookingService.expire_stale_bookings(limit=100)` guna memperbarui seluruh booking kedaluwarsa secara berkala.
 - **Form Reservasi Baru (`CreateReservationDialog`)**:
-  1. Verifikasi ID Pelanggan via `CustomerService.get()` (menolak reservasi jika status pelanggan nonaktif).
-  2. Pemuatan jadwal via `ShowtimeService.get()` dan denah kursi via `ShowtimeService.get_seat_availability()`.
-  3. Denah kursi interaktif menggunakan komponen `SeatMap` milik Falih dengan mode `selectable=True`.
+  1. **Email User (Autocomplete & As-You-Type Search)**: Menggantikan input manual ID pelanggan.
+     Menampilkan combobox yang memuat 5 user terbaru yang dibuat (`CustomerService.list_recent`).
+     Dilengkapi pencarian *as-you-type* dengan debounce 200ms (`CustomerService.search`), badge status
+     reaktif (`✓ [Aktif]` atau `✗ [Nonaktif]`), serta penolakan reservasi jika akun nonaktif.
+  2. **Cascading Dropdown Film & Jadwal**:
+     - Dropdown 1 (**Nama Film**): Memuat daftar film berstatus aktif (`MovieService.list_active`).
+     - Dropdown 2 (**Studio & Waktu Mulai**): Status awal *disabled* sebelum film dipilih. Setelah film
+       dipilih, dropdown aktif dan menampilkan jadwal penayangan berstatus `SCHEDULED` yang masih valid
+       di masa depan (`starts_at > waktu saat ini` via `ShowtimeService.list_upcoming`), mengabaikan jadwal lampau.
+  3. **Denah Kursi Interaktif via `SeatMap`**: Terintegrasi langsung dengan denah studio milik Falih
+     (`selectable=True`). Mengganti film/jadwal mereset pilihan kursi secara otomatis.
      Pengguna dapat memilih 1 hingga 10 kursi per transaksi (`MAX_SEATS_PER_BOOKING = 10`).
   4. Menampilkan estimasi harga total secara realtime pada antarmuka GUI, sementara perhitungan harga
      otoritatif dan snapshot harga tiket tetap sepenuhnya dihitung oleh `BookingService` di database.

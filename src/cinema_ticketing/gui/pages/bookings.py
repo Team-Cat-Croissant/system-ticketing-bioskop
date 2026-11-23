@@ -129,6 +129,7 @@ class CreateReservationDialog(tk.Toplevel):
     Menerapkan Komposisi (Composition) dengan SeatMap dan integrasi multi-Service
     (BookingService, CustomerService, MovieService, StudioService, ShowtimeService).
     """
+
     def __init__(
         self,
         parent,
