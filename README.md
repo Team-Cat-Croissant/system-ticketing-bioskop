@@ -15,7 +15,7 @@ status booking/ticket sudah tersedia melalui API Python. CLI menyediakan operasi
 **customer, profile, cinema, studio, seat, movie, showtime, booking, ticket, payment,
 dan report**. Simulasi pembayaran sukses/gagal, retry, riwayat percobaan, transaksi atomik
 payment → booking → ticket, serta laporan pendapatan/tiket/okupansi/payment sudah
-tersedia. Lihat [panduan payment dan laporan](docs/PAYMENTS.md).
+tersedia. Lihat [contoh payment dan laporan](#payment-dan-laporan).
 
 **Status integrasi `main` — 21 November 2026:**
 
@@ -29,7 +29,7 @@ tersedia. Lihat [panduan payment dan laporan](docs/PAYMENTS.md).
 
 GUI Customer/Profile dan Payment/Reports sudah masuk `main`. Pembuatan master data dan
 reservasi masih dilakukan melalui CLI/API Python sampai GUI Falih dan Adam tersedia.
-Rincian ownership, tahap GUI, dan review tim ada di [pembagian tugas](docs/TEAM_TASKS.md).
+Pembagian domain anggota ada di [struktur proyek dan panduan tim](#struktur-proyek-dan-panduan-tim).
 
 - [Instalasi dan konfigurasi](#instalasi-dan-konfigurasi)
 - [GUI desktop Tkinter](#gui-desktop-tkinter)
@@ -117,7 +117,9 @@ python -m cinema_ticketing --help
 
 Koneksi yang berhasil menampilkan `Koneksi PostgreSQL berhasil.`. `--check-db` hanya
 memeriksa koneksi; jalankan migration terlebih dahulu agar tabel tersedia.
-Migration dapat dijalankan ulang dan hanya menerapkan file yang belum tercatat.
+Migration dapat dijalankan ulang dan hanya menerapkan file yang belum tercatat. Lihat
+[panduan migration SQL](sql/README.md) untuk urutan versi, riwayat checksum, dan adopsi
+instalasi Alembic lama.
 
 Seed bersifat opsional, berisi customer `demo`, cinema/studio, kursi, dan film contoh:
 
@@ -136,11 +138,7 @@ Dataset berisi 8 customer, 6 profile, 2 bioskop, 4 studio, 96 kursi, 4 film, 12 
 12 booking, 24 tiket, dan 5 payment. Empat booking berstatus PAID dengan payment SUCCESS dan
 tiket ISSUED, empat PENDING dengan tiket RESERVED, dua CANCELLED, dua EXPIRED, dan satu
 payment FAILED pada booking PENDING. Aman dijalankan ulang tanpa menggandakan data atau
-mengembalikan perubahan data/status. Rincian dan query untuk melihatnya tersedia di
-[panduan data dummy](docs/DUMMY_DATA.md).
-
-Lihat [panduan migration](docs/MIGRATIONS.md) untuk instalasi lama, adopsi Alembic,
-pemeriksaan schema, dan konfigurasi database tes.
+mengembalikan perubahan data/status. Dataset tersedia di [sql/dummy_data.sql](sql/dummy_data.sql).
 
 ## GUI desktop Tkinter
 
@@ -187,9 +185,8 @@ Jika memakai environment `.venv-gui` yang dibuat dengan Python sistem, jalankan 
 .venv-gui/bin/python -m cinema_ticketing.gui
 ```
 
-Environment lokal tidak disertakan dalam repository. Lihat [panduan GUI](docs/GUI.md)
-untuk membuatnya, mengatasi masalah Tk/X11 pada Python standalone lama, serta mempelajari
-kontrak integrasi halaman dan pembagian pekerjaan.
+Untuk membuat environment tersebut, jalankan `/usr/bin/python3 -m venv .venv-gui` lalu
+`.venv-gui/bin/python -m pip install -e '.[dev]'`.
 
 ## Demo tanpa menyimpan data
 
@@ -419,7 +416,7 @@ booking per pemanggilan; jalankan berkala sesuai kebutuhan.
 
 `validate-payable` hanya memeriksa kelayakan pembayaran. Proses pembayaran dilakukan oleh
 modul `payment`, dan daftar tiket mencakup seluruh status; gunakan
-`showtime availability` untuk memeriksa kursi tersedia. Lihat [panduan booking](docs/BOOKINGS.md).
+`showtime availability` untuk memeriksa kursi tersedia.
 
 ### Payment dan laporan
 
@@ -450,8 +447,7 @@ Pembayaran sukses menulis satu payment `SUCCESS` dan mengubah booking menjadi `P
 serta seluruh tiket menjadi `ISSUED` dalam transaksi yang sama. Percobaan gagal hanya
 mencatat payment `FAILED` sehingga booking tetap `PENDING` dan dapat di-retry. Satu booking
 hanya boleh memiliki satu payment `SUCCESS`. Nominal harus sama dengan `total_amount`
-booking; aturan ini dijaga service dan trigger database. Detail API, laporan, dan bukti
-pengujian ada di [panduan payment](docs/PAYMENTS.md).
+booking. Service dan trigger database sama-sama memeriksa nominal tersebut.
 
 ## Daftar seluruh action CLI
 
@@ -566,7 +562,7 @@ Hasil operasi berupa JSON; pencarian email yang tidak ditemukan menghasilkan `nu
 | Argumen wajib belum diberikan | Jalankan `<modul> <action> --help` untuk melihat argumen |
 | `No module named tkinter` | Gunakan instalasi Python dengan dukungan Tkinter/Tk dari OS |
 | GUI memerlukan desktop/display aktif | Jalankan pada sesi desktop; untuk tes headless gunakan virtual display |
-| Tkinter mengalami crash XCB pada Python standalone lama | Periksa dengan program Tkinter minimal, lalu gunakan Python sistem yang mendukung Tk; lihat [panduan GUI](docs/GUI.md) |
+| Tkinter mengalami crash XCB pada Python standalone lama | Periksa dengan `python -m tkinter`, lalu gunakan Python sistem yang mendukung Tk |
 
 Username wajib berisi 1–120 karakter. Email dinormalisasi ke lowercase dan dibatasi
 160 karakter setelah normalisasi. Telepon opsional menerima 8–15 digit dengan awalan `+`
@@ -612,20 +608,15 @@ xvfb-run -a python -m pytest -q
 
 Atur `TEST_DATABASE_URL` seperti contoh sebelumnya agar integration test ikut dijalankan.
 
-**Verifikasi terbaru — 21 November 2026: 501 tes lulus**, termasuk 33 tes GUI/validasi,
-integration test PostgreSQL pada database terpisah, serta alur GUI gagal → retry sukses →
-booking `PAID`/tiket `ISSUED` → empat laporan. Lint dan format lolos. Verifikasi menggunakan
-Python sistem, virtual display Weston/Xwayland, dan database tes yang dihapus setelah selesai.
-Rincian bukti tersedia di [panduan GUI](docs/GUI.md#pengujian-dan-batas-verifikasi).
+**Verifikasi 24 November 2026 mencatat 523 tes lulus.** Tes dijalankan dalam beberapa
+kelompok menggunakan Python sistem, PostgreSQL 16 sementara, dan Weston/Xwayland untuk
+tes GUI. Lint dan format juga lulus.
 
 Suite juga mencakup pemesanan kursi dan payment bersamaan, trigger nominal, seed dummy,
 serta agregasi laporan. Tes payment mencakup sukses, gagal, retry,
 nominal tidak cocok, booking expired/cancelled, pembayaran ganda, referensi duplikat,
 trigger INSERT langsung, serta rollback transaksi; tes laporan mencakup agregasi
 pendapatan, tiket per film, okupansi, rasio payment, dan validasi rentang waktu.
-Detail domain tersedia di [panduan customer/profile](docs/CUSTOMERS.md),
-[panduan booking/ticket](docs/BOOKINGS.md), dan
-[panduan payment/report](docs/PAYMENTS.md).
 
 ## Struktur proyek dan panduan tim
 
@@ -646,15 +637,15 @@ src/cinema_ticketing/
     └── reports/            # Laporan — Dimas
 migrations/                 # Migration SQL berurutan
 scripts/                    # Migration, seed, demo customer/profile dan payment/report
-sql/                        # Referensi query SQL laporan
+sql/                        # Dataset dummy dan panduan SQL
 tests/                      # Unit dan integration test PostgreSQL
-docs/                       # Desain, ERD, kontrak, dan panduan tim
 ```
 
 Alur aplikasi: **CLI atau GUI → Service → Repository → psycopg → PostgreSQL**.
 Service menjalankan validasi dan menguasai transaksi. Repository menerima koneksi yang
 sama dan menjalankan SQL parameterized. Model berupa dataclass dengan alias baca `.id`.
-Nama field/PK/FK mengikuti [ERD final](docs/ERD_Final_Sistem_Ticketing_Bioskop.drawio).
+Tes integrasi memeriksa nama kolom, tipe data, PK, dan FK terhadap
+[kontrak skema](tests/integration/fixtures/schema_contract.json) yang diambil dari ERD final.
 
 Setiap perubahan skema memakai migration SQL baru dengan pola `NNNN_deskripsi.sql`.
 Runner mencatat checksum dan menerapkan migration secara atomik. File yang sudah
@@ -669,20 +660,6 @@ diterapkan tidak boleh diedit; SQL fitur berada di `modules/*/repository.py`.
 
 Branch GUI yang sudah diintegrasikan ke `main`: `feature/customer-gui` (Yusep) dan
 `feature/payment-report-gui` (Dimas). Rencana GUI Falih/Adam mengikuti domain pada tabel.
-
-| Dokumen | Isi |
-|---|---|
-| [Customer & Profile](docs/CUSTOMERS.md) | API Python, kontrak operasi, transaksi, tes, batas integrasi |
-| [Booking & Ticket](docs/BOOKINGS.md) | Reservasi, cancel/expiry, kontrak pembayaran, dan tes ACID |
-| [Payment & Report](docs/PAYMENTS.md) | Simulasi payment, retry, transaksi atomik, laporan agregasi, dan tes |
-| [GUI desktop](docs/GUI.md) | Setup Tkinter, Customer/Profile, Pembayaran/Laporan, pengujian, dan kontrak halaman |
-| [Desain arsitektur](docs/ARCHITECTURE.md) | Lapisan aplikasi, dependency, dan status baseline |
-| [Pembagian tugas](docs/TEAM_TASKS.md) | Ownership dan checklist pekerjaan anggota |
-| [Workflow Git](docs/GIT_WORKFLOW.md) | Branch, PR, review, koordinasi migration |
-| [Panduan pengembangan](docs/DEVELOPMENT.md) | Konvensi teknis dan batas transaksi |
-| [Migration lokal](docs/MIGRATIONS.md) | Konfigurasi, migration, instalasi lama, pemeriksaan schema |
-| [Log kontribusi](docs/CONTRIBUTION_LOG.md) | Bukti perubahan, commit, pengujian, dan review |
-| [Brief proyek](docs/Cinema%20Ticketing%20Management%20System.md) | Target akhir akademik seluruh tim |
 
 Gunakan feature branch dan ajukan PR ke `main` sesuai workflow tim. `main` menyimpan
 hasil integrasi stabil; penggabungan branch tidak otomatis menandakan review formal tim

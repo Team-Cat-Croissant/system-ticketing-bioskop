@@ -1,4 +1,4 @@
-"""Dataclass sesuai ERD_Final_Sistem_Ticketing_Bioskop.drawio."""
+"""Dataclass sesuai skema database."""
 
 from dataclasses import dataclass
 from datetime import datetime
