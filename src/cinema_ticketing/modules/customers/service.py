@@ -17,7 +17,7 @@ from cinema_ticketing.modules.customers.validators import (
 )
 from cinema_ticketing.shared.limits import DEFAULT_PAGE_SIZE
 from cinema_ticketing.shared.service import ReadService
-from cinema_ticketing.shared.validators import normalize_email, validate_pagination
+from cinema_ticketing.shared.validators import normalize_email, validate_limit, validate_pagination
 
 
 @contextmanager
@@ -104,6 +104,14 @@ class CustomerService(ReadService[Customer]):
         email = normalize_email(email)
         with self._database.transaction() as connection:
             return self.repository_type(connection).find_by_email(email)
+
+    def list_recent(self, *, limit: int = 5, active_only: bool = True) -> list[Customer]:
+        """Mengambil daftar pelanggan terbaru untuk dropdown default."""
+        limit = validate_limit(limit)
+        with self._database.transaction() as connection:
+            return self.repository_type(connection).list_recent(
+                limit=limit, active_only=active_only
+            )
 
     def search(
         self,

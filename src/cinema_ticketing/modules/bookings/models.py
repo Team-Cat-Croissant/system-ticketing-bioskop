@@ -1,4 +1,4 @@
-"""Dataclass sesuai ERD_Final_Sistem_Ticketing_Bioskop.drawio."""
+"""Model data domain Booking & Ticket sesuai ERD database."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -10,6 +10,8 @@ from cinema_ticketing.database.base import Record
 
 @dataclass(frozen=True, kw_only=True)
 class Booking(Record):
+    """Entity pemesanan tiket bioskop (subclass dari Record)."""
+
     booking_id: int
     customer_id: int
     booking_code: str
@@ -20,14 +22,18 @@ class Booking(Record):
 
     @property
     def id(self) -> int:
+        """Identifier unik booking (primary key)."""
         return self.booking_id
 
     def __post_init__(self) -> None:
+        """Normalisasi status ke enum BookingStatus."""
         object.__setattr__(self, "status", BookingStatus(self.status))
 
 
 @dataclass(frozen=True, kw_only=True)
 class Ticket(Record):
+    """Entity lembar tiket per kursi bioskop (subclass dari Record)."""
+
     ticket_id: int
     booking_id: int
     showtime_id: int
@@ -39,19 +45,22 @@ class Ticket(Record):
 
     @property
     def id(self) -> int:
+        """Identifier unik tiket (primary key)."""
         return self.ticket_id
 
     def __post_init__(self) -> None:
+        """Normalisasi status ke enum TicketStatus."""
         object.__setattr__(self, "status", TicketStatus(self.status))
 
 
 @dataclass(frozen=True, kw_only=True)
 class BookingWithTickets:
-    """Agregat pemesanan tiket yang memuat data booking dan seluruh tiketnya."""
+    """Aggregate Root yang menyatukan Booking dan list Ticket terkait (Composition)."""
 
     booking: Booking
     tickets: list[Ticket]
 
     @property
     def id(self) -> int:
+        """Identifier pemesanan sebagai identitas agregat."""
         return self.booking.booking_id

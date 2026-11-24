@@ -34,8 +34,8 @@ tersedia di [GUI.md](GUI.md).
 | Anggota | Tugas GUI | Status |
 |---|---|---|
 | Yusep | Jendela utama, sidebar/navigasi, tema ttk, worker database, komponen tabel, halaman Customer/Profile lengkap | Implementasi lokal pada `feature/customer-gui`; menunggu review |
-| Falih | Pengelolaan cinema/studio/seat, movie/showtime, komponen denah kursi | Belum diimplementasikan; menu penanda tersedia |
-| Adam | Alur reservasi, pemilihan kursi, detail/riwayat booking dan tiket, cancel/expiry | Belum diimplementasikan; menu penanda tersedia |
+| Falih | Pengelolaan cinema/studio/seat, movie/showtime, komponen denah kursi | Implementasi pada `feature/cinema-showtime-gui` (digabung ke `main` pada PR #10) |
+| Adam | Alur reservasi, pemilihan kursi terintegrasi SeatMap, detail/riwayat booking dan tiket, cancel/expiry; revisi filter selaras kolom, filter Status dinamis, email typeahead & cascading showtimes pada modal reservasi | Implementasi & revisi pada `feature/booking-gui` (`7637966`, `d5679bd`, `dab229d`); seluruh unit tests (14 GUI, 98 backend) lulus |
 | Dimas | Pembayaran, retry/riwayat, serta empat laporan dengan filter tanggal | Implementasi pada `feature/payment-report-gui`; menunggu review |
 
 GUI menggunakan service yang sudah ada; tidak menambah skema atau mengganti CLI.
@@ -146,9 +146,15 @@ validasi bisnis, tes domain, dan catatan kontribusi Falih.
 - [x] Menangani konflik kursi, rollback multi-kursi, dan upaya reservasi bersamaan.
 - [x] Menyepakati kontrak perubahan status booking/tiket bersama Dimas (implementasi `mark_paid` dipakai PaymentService pada branch `feature/payment-reporting`).
 - [x] Menulis booking/ticket unit test, concurrent booking test, dan rollback test.
+- [x] Mengembangkan GUI `BookingsPage` lengkap dengan tabel riwayat transaksi, paginasi $PAGE\_SIZE + 1$ dengan fallback halaman kosong, dan registrasi di `CinemaApp`.
+- [x] Mengembangkan pencarian deterministik 4 mode (`Semua`, `Kode Booking`, `ID Pelanggan`, `ID Booking`) dengan pre-validasi format.
+- [x] Mengembangkan modal `BookingDetailDialog` menampilkan rincian booking dan tabel seluruh tiket terkait.
+- [x] Mengembangkan aksi siklus hidup: pembatalan reservasi `cancel_reservation` (status `PENDING` dengan prompt konfirmasi), kedaluwarsa `expire_booking` (validasi normalisasi UTC-aware), dan batch cleaner `expire_stale_bookings`.
+- [x] Mengembangkan form reservasi `CreateReservationDialog` terintegrasi komponen `SeatMap` Falih, kuota 1–10 kursi, estimasi harga live, dan transaksi atomik ke `BookingService.create_reservation`.
+- [x] Menulis unit test komprehensif `tests/unit/test_gui_bookings.py` (14 test cases) mencakup interaksi tombol `SeatMap` via `.invoke()`, paginasi, aksi status, dan penanganan `ConflictError`.
 
 **Deliverables:** booking/ticket services, repository, aturan reservasi, bukti ACID,
-tes concurrency/rollback, dan catatan kontribusi Adam.
+tes concurrency/rollback, antarmuka GUI Booking & Tiket, unit test suite GUI, dan catatan kontribusi Adam.
 
 ## Dimas — Payment & Reporting
 

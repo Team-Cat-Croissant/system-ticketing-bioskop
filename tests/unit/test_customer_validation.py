@@ -1,7 +1,10 @@
+from unittest.mock import MagicMock, Mock
+
 import pytest
 
 from cinema_ticketing.core.exceptions import ValidationError
 from cinema_ticketing.modules.customers.models import ProfileData
+from cinema_ticketing.modules.customers.repository import CustomerRepository
 from cinema_ticketing.modules.customers.service import CustomerService, ProfileService
 from cinema_ticketing.modules.customers.validators import (
     validate_customer,
@@ -46,6 +49,28 @@ def test_profile_normalizes_optional_fields_and_column_boundaries():
     )
     data = ProfileData(full_name="n" * 120, description="d" * 120, about="a" * 200)
     assert validate_profile(data) == data
+
+
+def test_customer_service_and_repository_list_recent():
+    conn = Mock()
+    repo = CustomerRepository(conn)
+    repo._fetch_all = Mock(return_value=[])
+
+    repo.list_recent(limit=5, active_only=True)
+    assert repo._fetch_all.called
+    query, params = repo._fetch_all.call_args[0]
+    assert "ORDER BY customer_id DESC" in query
+    assert "is_active = TRUE" in query
+    assert params == (5,)
+
+    db = MagicMock()
+    db.transaction.return_value.__enter__.return_value = conn
+    service = CustomerService(db)
+    mock_repo = Mock()
+    service.repository_type = Mock(return_value=mock_repo)
+
+    service.list_recent(limit=5, active_only=True)
+    mock_repo.list_recent.assert_called_with(limit=5, active_only=True)
 
 
 @pytest.mark.parametrize(

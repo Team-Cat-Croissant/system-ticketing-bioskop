@@ -10,6 +10,7 @@ from cinema_ticketing.core.config import Settings
 from cinema_ticketing.core.exceptions import CinemaError
 from cinema_ticketing.database.connection import Database
 from cinema_ticketing.gui.navigation import Navigation, PageSpec
+from cinema_ticketing.gui.pages.bookings import BookingsPage
 from cinema_ticketing.gui.pages.cinemas import CinemasPage
 from cinema_ticketing.gui.pages.customers import CustomersPage
 from cinema_ticketing.gui.pages.movies import MoviesShowtimesPage
@@ -61,13 +62,7 @@ class CinemaApp(tk.Tk):
         self.navigation.register(PageSpec("customers", "Customer & Profile", CustomersPage))
         self.navigation.register(PageSpec("cinemas", "Bioskop & Studio", CinemasPage))
         self.navigation.register(PageSpec("movies", "Film & Jadwal", MoviesShowtimesPage))
-        self.navigation.register(
-            PageSpec(
-                "bookings",
-                "Booking & Tiket",
-                lambda parent, app: PlannedPage(parent, "Booking & Tiket", "Adam"),
-            )
-        )
+        self.navigation.register(PageSpec("bookings", "Booking & Tiket", BookingsPage))
         self.navigation.register(PageSpec("payments", "Pembayaran", PaymentsPage))
         self.navigation.register(PageSpec("reports", "Laporan", ReportsPage))
         self.navigation.show("customers")

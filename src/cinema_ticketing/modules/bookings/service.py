@@ -1,4 +1,4 @@
-"""Layanan domain booking dan ticket: validasi, reservasi atomik, pembatalan, dan expiry."""
+"""Service domain Booking & Ticket: logika bisnis, transaksi atomic, pembatalan, dan expiry."""
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -24,18 +24,28 @@ from cinema_ticketing.shared.service import ReadService
 
 
 class TicketService(ReadService[Ticket]):
+    """Service untuk membaca data tiket bioskop (subclass dari ReadService[Ticket])."""
+
     repository_type = TicketRepository
 
     def list_by_booking(self, booking_id: int) -> list[Ticket]:
+        """Mengambil seluruh tiket yang terkait dengan suatu pemesanan."""
         with self._database.transaction() as connection:
             return self.repository_type(connection).list_by_booking(booking_id)
 
     def list_by_showtime(self, showtime_id: int) -> list[Ticket]:
+        """Mengambil seluruh tiket yang terdaftar pada suatu jadwal penayangan film."""
         with self._database.transaction() as connection:
             return self.repository_type(connection).list_by_showtime(showtime_id)
 
 
 class BookingService(ReadService[Booking]):
+    """Service utama untuk mengelola siklus hidup pemesanan dan tiket.
+
+    Subclass ReadService[Booking] yang mengenkapsulasi transaksi atomic (ACID)
+    serta koordinasi antarmodul (Customer, Showtime, Seat).
+    """
+
     repository_type = BookingRepository
     ticket_repository_type = TicketRepository
 
@@ -174,6 +184,16 @@ class BookingService(ReadService[Booking]):
         with self._database.transaction() as connection:
             return self.repository_type(connection).list_by_customer(
                 customer_id, limit=limit, offset=offset
+            )
+
+    def list_by_status(
+        self, status: BookingStatus | str, *, limit: int = 100, offset: int = 0
+    ) -> list[Booking]:
+        """Mengambil daftar pemesanan berdasarkan status (PENDING, PAID, CANCELLED, EXPIRED)."""
+        valid_status = BookingStatus(status)
+        with self._database.transaction() as connection:
+            return self.repository_type(connection).list_by_status(
+                valid_status, limit=limit, offset=offset
             )
 
     def cancel_reservation(self, booking_id: int) -> BookingWithTickets:
