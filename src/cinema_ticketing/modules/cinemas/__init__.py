@@ -1,1 +1,1 @@
-"""Cinema, studio, seat — owner: Falih."""
+"""Cinema, studio, seat."""

@@ -92,9 +92,6 @@ def _profile_data(args: Namespace) -> ProfileData:
     return ProfileData(full_name=args.full_name, description=args.description, about=args.about)
 
 
-# ==================== CUSTOMER & PROFILE ====================
-
-
 def create_customer(args: Namespace, database: Database) -> Customer:
     return CustomerService(database).create(args.username, args.email, args.phone)
 
@@ -170,9 +167,6 @@ def delete_profile(args: Namespace, database: Database) -> Profile:
     return ProfileService(database).delete(args.customer_id)
 
 
-# ==================== CINEMA ====================
-
-
 def create_cinema(args: Namespace, database: Database) -> Any:
     return CinemaService(database).create(name=args.name, address=args.address, city=args.city)
 
@@ -194,9 +188,6 @@ def update_cinema(args: Namespace, database: Database) -> Any:
 def deactivate_cinema(args: Namespace, database: Database) -> dict[str, Any]:
     CinemaService(database).deactivate(args.cinema_id)
     return {"cinema_id": args.cinema_id, "status": "deactivated"}
-
-
-# ==================== STUDIO ====================
 
 
 def create_studio(args: Namespace, database: Database) -> Any:
@@ -229,9 +220,6 @@ def get_studio_layout(args: Namespace, database: Database) -> Any:
     return SeatService(database).get_layout(args.studio_id)
 
 
-# ==================== SEAT ====================
-
-
 def create_seat(args: Namespace, database: Database) -> Any:
     return SeatService(database).create_seat(
         studio_id=args.studio_id,
@@ -258,9 +246,6 @@ def list_seats(args: Namespace, database: Database) -> Any:
 def deactivate_seat(args: Namespace, database: Database) -> dict[str, Any]:
     SeatService(database).deactivate_seat(args.seat_id)
     return {"seat_id": args.seat_id, "status": "deactivated"}
-
-
-# ==================== MOVIE ====================
 
 
 def create_movie(args: Namespace, database: Database) -> Any:
@@ -300,9 +285,6 @@ def deactivate_movie(args: Namespace, database: Database) -> dict[str, Any]:
     return {"movie_id": args.movie_id, "status": "deactivated"}
 
 
-# ==================== SHOWTIME ====================
-
-
 def create_showtime(args: Namespace, database: Database) -> Any:
     starts_at = datetime.fromisoformat(args.starts_at)
     ends_at = datetime.fromisoformat(args.ends_at) if args.ends_at else None
@@ -340,9 +322,6 @@ def get_showtime_availability(args: Namespace, database: Database) -> Any:
     return ShowtimeService(database).get_seat_availability(args.showtime_id)
 
 
-# ==================== PAYMENT ====================
-
-
 def process_payment(args: Namespace, database: Database) -> PaymentResult:
     paid_at = datetime.fromisoformat(args.paid_at) if args.paid_at else None
     return PaymentService(database).process_payment(
@@ -367,9 +346,6 @@ def payment_history(args: Namespace, database: Database) -> list[Payment]:
     return PaymentService(database).list_by_booking(
         args.booking_id, limit=args.limit, offset=args.offset
     )
-
-
-# ==================== REPORT ====================
 
 
 def _report_range(args: Namespace) -> tuple[datetime, datetime]:

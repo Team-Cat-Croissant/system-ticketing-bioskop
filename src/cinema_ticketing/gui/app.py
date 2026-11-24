@@ -1,5 +1,6 @@
 """Kerangka desktop dan startup terpisah dari CLI."""
 
+import logging
 import sys
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -19,17 +20,7 @@ from cinema_ticketing.gui.pages.reports import ReportsPage
 from cinema_ticketing.gui.tasks import TaskRunner
 from cinema_ticketing.gui.theme import configure_theme
 
-
-class PlannedPage(ttk.Frame):
-    def __init__(self, parent, title: str, owner: str) -> None:
-        super().__init__(parent, padding=32)
-        ttk.Label(self, text=title, style="Title.TLabel").pack(anchor="w")
-        ttk.Label(
-            self,
-            text=f"Halaman belum tersedia. Pengembangan GUI bagian ini ditangani {owner}.",
-            style="Subtitle.TLabel",
-            wraplength=650,
-        ).pack(anchor="w", pady=16)
+logger = logging.getLogger(__name__)
 
 
 class CinemaApp(tk.Tk):
@@ -100,8 +91,10 @@ class CinemaApp(tk.Tk):
         if isinstance(exc, CinemaError):
             text = str(exc)
         elif isinstance(exc, DatabaseError):
+            logger.debug("Operasi GUI gagal (SQLSTATE %s)", exc.sqlstate)
             text = "Operasi PostgreSQL gagal. Periksa koneksi dan jalankan migration database."
         else:
+            logger.debug("Operasi GUI gagal (%s)", type(exc).__name__)
             text = "Terjadi kesalahan aplikasi. Tutup dialog dan coba muat ulang data."
         self.status.set("Operasi gagal")
         messagebox.showerror("Operasi gagal", text, parent=self.focus_get() or self)

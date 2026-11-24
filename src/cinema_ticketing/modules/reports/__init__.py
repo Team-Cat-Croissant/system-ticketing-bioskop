@@ -1,1 +1,1 @@
-"""Reporting tanpa tabel tersendiri — owner: Dimas."""
+"""Reporting tanpa tabel tersendiri."""

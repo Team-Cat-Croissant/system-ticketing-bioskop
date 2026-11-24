@@ -1,5 +1,4 @@
-"""Entry point CLI: konfigurasi, eksekusi perintah, dan pelaporan error."""
-
+import logging
 import sys
 from collections.abc import Sequence
 
@@ -11,13 +10,15 @@ from cinema_ticketing.core.config import Settings
 from cinema_ticketing.core.exceptions import CinemaError
 from cinema_ticketing.database.connection import Database
 
+logger = logging.getLogger(__name__)
+
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
     if args.check_db and args.command is not None:
-        parser.error("--check-db tidak dapat digabung dengan operasi customer/profile.")
+        parser.error("Jalankan --check-db tanpa subperintah.")
     if not args.check_db and args.command is None:
         parser.print_help()
         return 0
@@ -32,7 +33,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except CinemaError as exc:
         print(str(exc), file=sys.stderr)
         return 1
-    except DatabaseError:
+    except DatabaseError as exc:
+        logger.debug("Operasi CLI %s gagal (SQLSTATE %s)", args.command, exc.sqlstate)
         print(
             "Operasi PostgreSQL gagal. Periksa DATABASE_URL, server, dan migration skema.",
             file=sys.stderr,

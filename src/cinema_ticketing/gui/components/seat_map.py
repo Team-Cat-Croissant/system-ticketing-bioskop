@@ -26,10 +26,14 @@ class SeatMap(ttk.Frame):
         *,
         selectable: bool = False,
         on_selection_change: Callable[[list[int]], None] | None = None,
+        max_selected: int | None = None,
+        on_limit_reached: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.selectable = selectable
         self.on_selection_change = on_selection_change
+        self._max_selected = max_selected
+        self._on_limit_reached = on_limit_reached
         self._selected_ids: set[int] = set()
         self._seat_buttons: dict[int, tk.Button] = {}
         self._seat_styles: dict[int, tuple[str, str]] = {}
@@ -79,7 +83,7 @@ class SeatMap(ttk.Frame):
         h_scroll.grid(row=3, column=0, sticky="ew")
 
         self.inner = tk.Frame(self.canvas, background="white", padx=16, pady=16)
-        self._window_id = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
+        self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self.inner.bind(
             "<Configure>",
             lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")),
@@ -233,6 +237,10 @@ class SeatMap(ttk.Frame):
             self._selected_ids.remove(seat_id)
             bg, fg = self._seat_styles[seat_id]
         else:
+            if self._max_selected is not None and len(self._selected_ids) >= self._max_selected:
+                if self._on_limit_reached is not None:
+                    self._on_limit_reached()
+                return
             self._selected_ids.add(seat_id)
             bg, fg = SELECTED_COLOR
         btn.configure(bg=bg, fg=fg, activebackground=bg, activeforeground=fg)

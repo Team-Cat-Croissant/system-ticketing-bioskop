@@ -1,5 +1,6 @@
 from cinema_ticketing.modules.cinemas.models import Cinema, Seat, Studio
 from cinema_ticketing.shared.repository import SQLRepository
+from cinema_ticketing.shared.validators import validate_pagination
 
 CINEMA_COLUMNS = """
     cinema_id, name, address, city,
@@ -13,11 +14,6 @@ SEAT_COLUMNS = """
     seat_id, studio_id, seat_row, seat_number, seat_class,
     is_active, created_at, updated_at
 """
-
-
-def _validate_pagination(limit: int, offset: int) -> None:
-    if not 1 <= limit <= 1000 or offset < 0:
-        raise ValueError("Limit harus 1–1000 dan offset tidak boleh negatif.")
 
 
 class CinemaRepository(SQLRepository[Cinema]):
@@ -34,30 +30,28 @@ class CinemaRepository(SQLRepository[Cinema]):
         LIMIT %s OFFSET %s
     """
 
+    def lock(self, cinema_id: int, *, shared: bool = False) -> Cinema | None:
+        clause = " FOR SHARE" if shared else " FOR UPDATE"
+        return self._fetch_one(self.get_query + clause, (cinema_id,))
+
     def list_active(
         self, city: str | None = None, *, limit: int = 100, offset: int = 0
     ) -> list[Cinema]:
-        _validate_pagination(limit, offset)
-        if city is None:
-            return self._fetch_all(
-                f"""
-                SELECT {CINEMA_COLUMNS}
-                FROM cinemas
-                WHERE is_active
-                ORDER BY cinema_id
-                LIMIT %s OFFSET %s
-                """,
-                (limit, offset),
-            )
+        return self.list_filtered(city, active_only=True, limit=limit, offset=offset)
+
+    def list_filtered(
+        self, city: str | None, *, active_only: bool, limit: int, offset: int
+    ) -> list[Cinema]:
+        validate_pagination(limit, offset)
         return self._fetch_all(
             f"""
             SELECT {CINEMA_COLUMNS}
             FROM cinemas
-            WHERE is_active AND city = %s
+            WHERE (NOT %s OR is_active) AND (%s::text IS NULL OR city = %s)
             ORDER BY cinema_id
             LIMIT %s OFFSET %s
             """,
-            (city, limit, offset),
+            (active_only, city, city, limit, offset),
         )
 
     def create(self, name: str, address: str, city: str | None = None) -> Cinema:
@@ -119,6 +113,10 @@ class StudioRepository(SQLRepository[Studio]):
         ORDER BY studio_id
         LIMIT %s OFFSET %s
     """
+
+    def lock(self, studio_id: int, *, shared: bool = False) -> Studio | None:
+        clause = " FOR SHARE" if shared else " FOR UPDATE"
+        return self._fetch_one(self.get_query + clause, (studio_id,))
 
     def list_by_cinema(self, cinema_id: int, active_only: bool = True) -> list[Studio]:
         condition = "AND is_active" if active_only else ""
@@ -203,18 +201,49 @@ class SeatRepository(SQLRepository[Seat]):
         LIMIT %s OFFSET %s
     """
 
-    def get_many(self, seat_ids: list[int]) -> list[Seat]:
-        """Ambil data banyak kursi sekaligus berdasarkan daftar primary key seat_id."""
+    def lock(self, seat_id: int) -> Seat | None:
+        return self._fetch_one(self.get_query + " FOR UPDATE", (seat_id,))
+
+    def get_many(self, seat_ids: list[int], *, shared: bool = False) -> list[Seat]:
         if not seat_ids:
             return []
+        clause = "FOR SHARE" if shared else ""
         return self._fetch_all(
             f"""
             SELECT {SEAT_COLUMNS}
             FROM seats
             WHERE seat_id = ANY(%s)
+            ORDER BY seat_id {clause}
             """,
             (seat_ids,),
         )
+
+    def has_live_bookings(
+        self,
+        *,
+        cinema_id: int | None = None,
+        studio_id: int | None = None,
+        seat_id: int | None = None,
+    ) -> bool:
+        return self._connection.execute(
+            """
+            SELECT EXISTS (
+                SELECT 1
+                FROM tickets t
+                JOIN bookings b USING (booking_id)
+                JOIN showtimes sh USING (showtime_id)
+                JOIN studios st ON st.studio_id = sh.studio_id
+                WHERE sh.status = 'SCHEDULED' AND sh.ends_at > statement_timestamp()
+                  AND ((b.status = 'PAID' AND t.status = 'ISSUED')
+                       OR (b.status = 'PENDING' AND t.status = 'RESERVED'
+                           AND b.expires_at > statement_timestamp()))
+                  AND (%s::bigint IS NULL OR st.cinema_id = %s)
+                  AND (%s::bigint IS NULL OR sh.studio_id = %s)
+                  AND (%s::bigint IS NULL OR t.seat_id = %s)
+            )
+            """,
+            (cinema_id, cinema_id, studio_id, studio_id, seat_id, seat_id),
+        ).fetchone()[0]
 
     def list_by_studio(self, studio_id: int, active_only: bool = True) -> list[Seat]:
         condition = "AND is_active" if active_only else ""

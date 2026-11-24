@@ -10,7 +10,7 @@ from cinema_ticketing.database.base import Record
 
 @dataclass(frozen=True, kw_only=True)
 class Booking(Record):
-    """Entity pemesanan tiket bioskop (subclass dari Record)."""
+    """Data reservasi tiket."""
 
     booking_id: int
     customer_id: int
@@ -32,7 +32,7 @@ class Booking(Record):
 
 @dataclass(frozen=True, kw_only=True)
 class Ticket(Record):
-    """Entity lembar tiket per kursi bioskop (subclass dari Record)."""
+    """Tiket untuk satu kursi."""
 
     ticket_id: int
     booking_id: int
@@ -55,7 +55,7 @@ class Ticket(Record):
 
 @dataclass(frozen=True, kw_only=True)
 class BookingWithTickets:
-    """Aggregate Root yang menyatukan Booking dan list Ticket terkait (Composition)."""
+    """Booking beserta tiketnya."""
 
     booking: Booking
     tickets: list[Ticket]

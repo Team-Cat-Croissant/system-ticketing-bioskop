@@ -8,9 +8,10 @@ from cinema_ticketing.gui.components.table import DataTable
 from cinema_ticketing.gui.pages.showtimes import ShowtimesPage
 from cinema_ticketing.modules.movies.models import Movie
 from cinema_ticketing.modules.movies.service import MovieService
+from cinema_ticketing.modules.movies.validators import AGE_RATINGS as SUPPORTED_AGE_RATINGS
 
 PAGE_SIZE = 25
-AGE_RATINGS = ["SU", "13+", "17+", "21+"]
+AGE_RATINGS = sorted(SUPPORTED_AGE_RATINGS, key=lambda value: (value != "SU", value))
 
 
 class MoviesShowtimesPage(ttk.Frame):
@@ -56,7 +57,6 @@ class MoviesPage(ttk.Frame):
         self.offset = 0
         self._search = ""
         self._genre = ""
-        self._active_only = True
         self._loaded = False
         self._rows: dict[int, Movie] = {}
 
@@ -160,21 +160,19 @@ class MoviesPage(ttk.Frame):
         target_offset = 0 if reset else self.offset if offset is None else max(0, offset)
 
         def work():
-            if active_only:
-                return self.service.list_active(
-                    genre=genre or None,
-                    search=search or None,
-                    limit=PAGE_SIZE + 1,
-                    offset=target_offset,
-                )
-            return self.service.list(limit=PAGE_SIZE + 1, offset=target_offset)
+            return self.service.list_filtered(
+                active_only=active_only,
+                genre=genre or None,
+                search=search or None,
+                limit=PAGE_SIZE + 1,
+                offset=target_offset,
+            )
 
         def show(rows):
             self._loaded = True
             self.offset = target_offset
             self._search = search
             self._genre = genre
-            self._active_only = active_only
             self._rows = {row.id: row for row in rows[:PAGE_SIZE]}
             self.table.tree.delete(*self.table.tree.get_children())
             for movie in self._rows.values():

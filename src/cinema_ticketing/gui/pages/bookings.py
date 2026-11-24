@@ -2,12 +2,14 @@
 
 import tkinter as tk
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from tkinter import messagebox, ttk
 
 from cinema_ticketing.core.enums import BookingStatus
 from cinema_ticketing.core.exceptions import NotFoundError, ValidationError
+from cinema_ticketing.gui import WIB
+from cinema_ticketing.gui.catalog import list_catalog
 from cinema_ticketing.gui.components.seat_map import SeatMap
 from cinema_ticketing.gui.components.table import DataTable
 from cinema_ticketing.gui.theme import ACCENT
@@ -28,7 +30,6 @@ from cinema_ticketing.modules.movies.models import Movie, Showtime, ShowtimeSeat
 from cinema_ticketing.modules.movies.service import MovieService, ShowtimeService
 
 PAGE_SIZE = 25
-WIB = timezone(timedelta(hours=7), "WIB")
 SEARCH_MODES = ["Semua", "ID", "Kode Booking", "ID Cust", "Status"]
 STATUS_OPTIONS = ["PENDING", "PAID", "CANCELLED", "EXPIRED"]
 
@@ -50,10 +51,7 @@ def format_wib(dt: datetime | None) -> str:
 
 
 class BookingDetailDialog(tk.Toplevel):
-    """Dialog modal rincian booking dan tiket (subclass tk.Toplevel).
-
-    Menerima agregat BookingWithTickets untuk menampilkan informasi transaksi dan tabel tiket.
-    """
+    """Dialog rincian booking dan tiket."""
 
     def __init__(self, parent, detail: BookingWithTickets) -> None:
         super().__init__(parent)
@@ -124,11 +122,7 @@ class BookingDetailDialog(tk.Toplevel):
 
 
 class CreateReservationDialog(tk.Toplevel):
-    """Dialog modal pembuatan reservasi tiket (Inheritance dari tk.Toplevel).
-
-    Menerapkan Komposisi (Composition) dengan SeatMap dan integrasi multi-Service
-    (BookingService, CustomerService, MovieService, StudioService, ShowtimeService).
-    """
+    """Dialog pembuatan reservasi."""
 
     def __init__(
         self,
@@ -154,7 +148,6 @@ class CreateReservationDialog(tk.Toplevel):
 
         self._current_customer: Customer | None = None
         self._current_showtime: Showtime | None = None
-        self._current_availability: ShowtimeSeatAvailability | None = None
 
         self.title("Pemesanan Tiket Baru")
         self.geometry("920x780")
@@ -175,14 +168,12 @@ class CreateReservationDialog(tk.Toplevel):
             style="Subtitle.TLabel",
         ).pack(anchor="w", pady=(4, 14))
 
-        # Form Pelanggan & Cascading Jadwal
         form_frame = ttk.LabelFrame(
             container, text="Data Pelanggan & Jadwal Penayangan", padding=12
         )
         form_frame.pack(fill="x", pady=(0, 10))
         form_frame.columnconfigure(1, weight=1)
 
-        # 1. Baris Email Pelanggan (Dropdown 5 user terbaru + as-you-type search)
         ttk.Label(form_frame, text="Email User:").grid(
             row=0, column=0, sticky="w", padx=(0, 8), pady=4
         )
@@ -204,7 +195,6 @@ class CreateReservationDialog(tk.Toplevel):
         )
         lbl_cust_status.grid(row=0, column=2, sticky="w", pady=4)
 
-        # 2. Baris Nama Film
         ttk.Label(form_frame, text="Nama Film:").grid(
             row=1, column=0, sticky="w", padx=(0, 8), pady=4
         )
@@ -224,7 +214,6 @@ class CreateReservationDialog(tk.Toplevel):
         )
         lbl_movie_status.grid(row=1, column=2, sticky="w", pady=4)
 
-        # 3. Baris Studio & Waktu Mulai (Disabled sebelum film dipilih)
         ttk.Label(form_frame, text="Studio & Waktu Mulai:").grid(
             row=2, column=0, sticky="w", padx=(0, 8), pady=4
         )
@@ -244,19 +233,19 @@ class CreateReservationDialog(tk.Toplevel):
         )
         lbl_show_status.grid(row=2, column=2, sticky="w", pady=4)
 
-        # Ringkasan Estimasi & Opsi
         self.selection_summary_var = tk.StringVar(
             value="Kursi Dipilih: Belum ada (0 kursi)  •  Estimasi Total: Rp 0.00"
         )
 
-        # Denah Kursi via SeatMap
         seat_frame = ttk.LabelFrame(container, text="Denah Kursi Studio", padding=8)
         seat_frame.pack(fill="both", expand=True, pady=(0, 10))
 
         self.seat_map = SeatMap(
             seat_frame,
             selectable=True,
-            on_selection_change=self._on_seats_selected,
+            on_selection_change=lambda _: self._update_estimate(),
+            max_selected=MAX_SEATS_PER_BOOKING,
+            on_limit_reached=self._show_seat_limit,
         )
         self.seat_map.pack(fill="both", expand=True)
 
@@ -271,7 +260,6 @@ class CreateReservationDialog(tk.Toplevel):
             foreground=ACCENT,
         ).grid(row=0, column=0, sticky="w", pady=(0, 6), columnspan=4)
 
-        # Opsi Durasi & Kode Booking
         ttk.Label(bottom_frame, text="Hold (Menit):").grid(row=1, column=0, sticky="w", padx=(0, 4))
         self.expires_in_var = tk.StringVar(value=str(DEFAULT_EXPIRATION_MINUTES))
         ttk.Entry(bottom_frame, textvariable=self.expires_in_var, width=6).grid(
@@ -286,10 +274,9 @@ class CreateReservationDialog(tk.Toplevel):
             row=1, column=3, sticky="w"
         )
 
-        # Footer tombol aksi
         btn_bar = ttk.Frame(container)
         btn_bar.pack(fill="x")
-        ttk.Button(btn_bar, text="Batal", command=self.destroy).pack(side="right", padx=(8, 0))
+        ttk.Button(btn_bar, text="Batal", command=self._close).pack(side="right", padx=(8, 0))
         ttk.Button(
             btn_bar,
             text="Proses Reservasi",
@@ -297,14 +284,19 @@ class CreateReservationDialog(tk.Toplevel):
             command=self._process_reservation,
         ).pack(side="right")
 
+        self.protocol("WM_DELETE_WINDOW", self._close)
         self._load_initial_data()
+
+    def _close(self) -> None:
+        if not self.app.tasks.busy:
+            self.destroy()
 
     def destroy(self) -> None:
         """Membersihkan timer debouncing sebelum menutup window dialog."""
         if self._email_timer is not None:
             try:
                 self.after_cancel(self._email_timer)
-            except Exception:
+            except tk.TclError:
                 pass
             self._email_timer = None
         super().destroy()
@@ -316,8 +308,8 @@ class CreateReservationDialog(tk.Toplevel):
 
         def work() -> tuple[list[Customer], list[Movie], list[Studio]]:
             recent = self.customer_service.list_recent(limit=5, active_only=True)
-            movies = self.movie_service.list_active(limit=100)
-            studios = self.studio_service.list(limit=500)
+            movies = list_catalog(self.movie_service.list_active)
+            studios = list_catalog(self.studio_service.list)
             return recent, movies, studios
 
         def on_success(result: tuple[list[Customer], list[Movie], list[Studio]]) -> None:
@@ -332,7 +324,7 @@ class CreateReservationDialog(tk.Toplevel):
                 self.customer_status_var.set("Ketik email pelanggan")
 
             self._studios_map = {s.studio_id: s for s in studios}
-            self._movie_options = {m.title: m for m in movies}
+            self._movie_options = {f"{movie.title} (#{movie.id})": movie for movie in movies}
             movie_titles = sorted(self._movie_options.keys())
             self.combo_movie["values"] = movie_titles
             if movie_titles:
@@ -349,13 +341,16 @@ class CreateReservationDialog(tk.Toplevel):
         if self._email_timer is not None:
             try:
                 self.after_cancel(self._email_timer)
-            except Exception:
+            except tk.TclError:
                 pass
         self._email_timer = self.after(200, self._do_email_search)
 
     def _do_email_search(self) -> None:
         """Eksekusi pencarian email saat pengguna mengetik."""
         self._email_timer = None
+        if self.app.tasks.busy:
+            self._email_timer = self.after(200, self._do_email_search)
+            return
         query = self.email_var.get().strip()
         if not query:
             self.combo_email["values"] = [c.email for c in self._recent_customers]
@@ -372,6 +367,8 @@ class CreateReservationDialog(tk.Toplevel):
         def on_success(customers: list[Customer]) -> None:
             for c in customers:
                 self._customer_cache[c.email.lower()] = c
+            if self.email_var.get().strip() != query:
+                return
             email_list = [c.email for c in customers]
             self.combo_email["values"] = email_list
             matched = next((c for c in customers if c.email.lower() == query.lower()), None)
@@ -400,6 +397,8 @@ class CreateReservationDialog(tk.Toplevel):
             return self.customer_service.find_by_email(email)
 
         def on_success(cust: Customer | None) -> None:
+            if self.email_var.get().strip() != email:
+                return
             if cust:
                 self._customer_cache[cust.email.lower()] = cust
                 self._set_customer_selected(cust)
@@ -412,7 +411,7 @@ class CreateReservationDialog(tk.Toplevel):
     def _set_customer_selected(self, customer: Customer) -> None:
         """Mengatur pelanggan terpilih dan memperbarui badge status."""
         self._current_customer = customer
-        if not getattr(customer, "is_active", True):
+        if not customer.is_active:
             self.customer_status_var.set(f"✗ {customer.username} [Nonaktif]")
         else:
             self.customer_status_var.set(f"✓ {customer.username} [Aktif]")
@@ -439,7 +438,9 @@ class CreateReservationDialog(tk.Toplevel):
         self._update_estimate()
 
         def work() -> list[Showtime]:
-            return self.showtime_service.list_upcoming(movie_id=movie.movie_id, limit=100)
+            return list_catalog(
+                lambda **page: self.showtime_service.list_upcoming(movie_id=movie.id, **page)
+            )
 
         def on_success(showtimes: list[Showtime]) -> None:
             if not showtimes:
@@ -457,7 +458,7 @@ class CreateReservationDialog(tk.Toplevel):
                 type_label = f" ({st_type})" if st_type else ""
                 label = (
                     f"{studio_name}{type_label} • {format_wib(st.starts_at)} • "
-                    f"Rp {st.base_price:,.2f}"
+                    f"Rp {st.base_price:,.2f} (#{st.id})"
                 )
                 options[label] = st
 
@@ -483,29 +484,18 @@ class CreateReservationDialog(tk.Toplevel):
             return self.showtime_service.get_seat_availability(showtime.showtime_id)
 
         def on_success(availability: ShowtimeSeatAvailability) -> None:
-            self._current_availability = availability
             self.seat_map.set_availability(availability)
             self._update_estimate()
             self.showtime_status_var.set(f"✓ {label}")
 
         self.app.tasks.submit(work, on_success)
 
-    def _on_seats_selected(self, selected_ids: list[int]) -> None:
-        """Callback ketika seleksi kursi pada SeatMap berubah."""
-        if not hasattr(self, "seat_map"):
-            return
-        if len(selected_ids) > MAX_SEATS_PER_BOOKING:
-            messagebox.showwarning(
-                "Batas Kursi",
-                f"Maksimal pemesanan adalah {MAX_SEATS_PER_BOOKING} kursi per transaksi.",
-                parent=self,
-            )
-            # Batalkan pilihan kursi terakhir yang melampaui kuota
-            if selected_ids:
-                extra_sid = selected_ids[-1]
-                if extra_sid in self.seat_map._seat_buttons:
-                    self.seat_map._seat_buttons[extra_sid].invoke()
-        self._update_estimate()
+    def _show_seat_limit(self) -> None:
+        messagebox.showwarning(
+            "Batas kursi",
+            f"Maksimal {MAX_SEATS_PER_BOOKING} kursi per reservasi.",
+            parent=self,
+        )
 
     def _update_estimate(self) -> None:
         """Memperbarui estimasi total biaya tampilan GUI."""
@@ -536,36 +526,6 @@ class CreateReservationDialog(tk.Toplevel):
             )
             return
 
-        if self._current_customer is None or self._current_customer.email.lower() != email.lower():
-            if email.lower() in self._customer_cache:
-                self._current_customer = self._customer_cache[email.lower()]
-            else:
-                try:
-                    found = self.customer_service.find_by_email(email)
-                    if found:
-                        self._customer_cache[email.lower()] = found
-                        self._current_customer = found
-                    else:
-                        messagebox.showerror(
-                            "Pelanggan tidak ditemukan",
-                            f"Pengguna dengan email '{email}' tidak ditemukan.",
-                            parent=self,
-                        )
-                        return
-                except Exception as exc:
-                    messagebox.showerror(
-                        "Error", f"Gagal memvalidasi pelanggan: {exc}", parent=self
-                    )
-                    return
-
-        if not getattr(self._current_customer, "is_active", True):
-            messagebox.showerror(
-                "Pelanggan Nonaktif",
-                "Pengguna yang dipilih berstatus nonaktif dan tidak dapat membuat reservasi.",
-                parent=self,
-            )
-            return
-
         if not self._current_showtime:
             messagebox.showerror(
                 "Jadwal Belum Dipilih",
@@ -579,14 +539,6 @@ class CreateReservationDialog(tk.Toplevel):
             messagebox.showerror(
                 "Pilihan Kursi Kosong",
                 "Pilih minimal 1 kursi pada denah studio sebelum memproses reservasi.",
-                parent=self,
-            )
-            return
-
-        if len(selected_seats) > MAX_SEATS_PER_BOOKING:
-            messagebox.showerror(
-                "Kuota Terlampaui",
-                f"Maksimal pemesanan adalah {MAX_SEATS_PER_BOOKING} kursi.",
                 parent=self,
             )
             return
@@ -607,12 +559,20 @@ class CreateReservationDialog(tk.Toplevel):
                 messagebox.showerror("Kode Booking tidak valid", str(exc), parent=self)
                 return
 
-        cid = self._current_customer.customer_id
+        customer = self._customer_cache.get(email.lower())
+        if (
+            self._current_customer is not None
+            and self._current_customer.email.lower() == email.lower()
+        ):
+            customer = self._current_customer
         sid = self._current_showtime.showtime_id
 
         def work() -> BookingWithTickets:
+            selected = customer or self.customer_service.find_by_email(email)
+            if selected is None:
+                raise NotFoundError("Pelanggan tidak ditemukan. Periksa alamat email.")
             return self.booking_service.create_reservation(
-                customer_id=cid,
+                customer_id=selected.id,
                 showtime_id=sid,
                 seat_ids=selected_seats,
                 expires_in_minutes=expires_min,
@@ -637,10 +597,7 @@ class CreateReservationDialog(tk.Toplevel):
 
 
 class BookingsPage(ttk.Frame):
-    """Halaman riwayat pemesanan tiket bioskop (subclass ttk.Frame).
-
-    Mengenkapsulasi navigasi pagination, pencarian, aksi pembatalan, dan integrasi TaskRunner.
-    """
+    """Halaman riwayat pemesanan."""
 
     def __init__(self, parent, app) -> None:
         super().__init__(parent, padding=28)
@@ -650,7 +607,6 @@ class BookingsPage(ttk.Frame):
 
         self._loaded = False
         self.offset = 0
-        self._filter_mode = "Semua"
         self._filter_query = ""
         self._rows: dict[int, Booking] = {}
 
@@ -666,7 +622,6 @@ class BookingsPage(ttk.Frame):
             style="Subtitle.TLabel",
         ).grid(row=1, column=0, sticky="w", pady=(6, 20))
 
-        # Toolbar pencarian deterministik
         toolbar = ttk.Frame(self)
         toolbar.grid(row=2, column=0, sticky="ew", pady=(0, 16))
         toolbar.columnconfigure(2, weight=1)
@@ -718,7 +673,6 @@ class BookingsPage(ttk.Frame):
             command=self.new_reservation,
         ).grid(row=0, column=7)
 
-        # Tabel riwayat booking
         self.table = DataTable(
             self,
             [
@@ -735,7 +689,6 @@ class BookingsPage(ttk.Frame):
         self.table.tree.bind("<Return>", lambda _: self.show_detail())
         self.table.tree.bind("<<TreeviewSelect>>", lambda _: self._update_action_button_states())
 
-        # Tombol aksi baris bawah
         actions = ttk.Frame(self)
         actions.grid(row=4, column=0, sticky="ew", pady=12)
 
@@ -752,7 +705,6 @@ class BookingsPage(ttk.Frame):
         self.btn_expire.pack(side="left")
         self.btn_expire.state(["disabled"])
 
-        # Pager navigasi halaman
         pager = ttk.Frame(self)
         pager.grid(row=5, column=0, sticky="ew")
         pager.columnconfigure(0, weight=1)
@@ -808,7 +760,6 @@ class BookingsPage(ttk.Frame):
         query = status_val if mode == "Status" else raw_query if reset else self._filter_query
         target_offset = 0 if reset else self.offset if offset is None else max(0, offset)
 
-        # Pre-validasi input sebelum query ke database
         if mode == "ID Cust" and query:
             try:
                 customer_id = validate_id(int(query))
@@ -860,7 +811,6 @@ class BookingsPage(ttk.Frame):
             return self.service.list(limit=PAGE_SIZE + 1, offset=target_offset)
 
         def show(rows: list[Booking]) -> None:
-            # Edge Case Paginasi: Halaman target kosong padahal target_offset > 0
             if not rows and target_offset > 0:
                 self.summary.set(
                     "Halaman ini kosong karena data telah berubah. Memuat halaman sebelumnya…"
@@ -870,7 +820,6 @@ class BookingsPage(ttk.Frame):
 
             self._loaded = True
             self.offset = target_offset
-            self._filter_mode = mode
             self._filter_query = query
             self._rows = {b.id: b for b in rows[:PAGE_SIZE]}
 
@@ -890,7 +839,6 @@ class BookingsPage(ttk.Frame):
                     ),
                 )
 
-            # Pengaturan tombol pager
             self.previous.state(["!disabled"] if target_offset > 0 else ["disabled"])
             self.next.state(["!disabled"] if len(rows) > PAGE_SIZE else ["disabled"])
 
@@ -940,10 +888,8 @@ class BookingsPage(ttk.Frame):
             self.btn_expire.state(["disabled"])
             return
 
-        # Tombol Batalkan hanya aktif jika status PENDING
         if booking.status == BookingStatus.PENDING:
             self.btn_cancel.state(["!disabled"])
-            # Tombol Kedaluwarsakan hanya aktif jika PENDING dan waktu hold sudah terlewati
             if is_booking_expired(booking.expires_at):
                 self.btn_expire.state(["!disabled"])
             else:
@@ -1036,7 +982,7 @@ class BookingsPage(ttk.Frame):
         self.app.tasks.submit(work, on_success)
 
     def expire_stale_batch(self) -> None:
-        """Menjalankan batch cleaner untuk seluruh booking PENDING yang kedaluwarsa."""
+        """Proses hingga 100 booking kedaluwarsa."""
 
         def work() -> int:
             return self.service.expire_stale_bookings(limit=100)

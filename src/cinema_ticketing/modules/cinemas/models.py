@@ -1,4 +1,4 @@
-"""Dataclass sesuai skema database."""
+"""Model data untuk entitas bioskop."""
 
 from dataclasses import dataclass
 from datetime import datetime

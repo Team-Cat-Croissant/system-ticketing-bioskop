@@ -24,7 +24,6 @@ class CinemasPage(ttk.Frame):
 
         self.offset = 0
         self._city_filter = ""
-        self._active_only = True
         self._loaded = False
         self._cinema_rows: dict[int, Cinema] = {}
         self._studio_rows: dict[int, Studio] = {}
@@ -206,17 +205,14 @@ class CinemasPage(ttk.Frame):
         target_offset = 0 if reset else self.offset if offset is None else max(0, offset)
 
         def work():
-            if active_only:
-                return self.cinemas.list_active(
-                    city=city or None, limit=PAGE_SIZE + 1, offset=target_offset
-                )
-            return self.cinemas.list(limit=PAGE_SIZE + 1, offset=target_offset)
+            return self.cinemas.list_filtered(
+                city or None, active_only=active_only, limit=PAGE_SIZE + 1, offset=target_offset
+            )
 
         def show(rows):
             self._loaded = True
             self.offset = target_offset
             self._city_filter = city
-            self._active_only = active_only
             self._cinema_rows = {row.id: row for row in rows[:PAGE_SIZE]}
             self.cinema_table.tree.delete(*self.cinema_table.tree.get_children())
             for cinema in self._cinema_rows.values():

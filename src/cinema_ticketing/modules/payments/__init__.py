@@ -1,1 +1,1 @@
-"""Payment — owner: Dimas."""
+"""Payment."""

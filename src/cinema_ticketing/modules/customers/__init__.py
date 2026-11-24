@@ -1,1 +1,1 @@
-"""Customer dan profile — owner: Yusep."""
+"""Customer dan profile."""

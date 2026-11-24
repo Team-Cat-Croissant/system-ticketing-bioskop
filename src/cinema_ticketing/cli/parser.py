@@ -662,7 +662,7 @@ SEAT_ACTIONS = (
     Action("create", "Tambah kursi tunggal", commands.create_seat, (_add_seat_create_fields,)),
     Action(
         "generate",
-        "Buat grid kursi otomatis untuk studio (e.g. baris A-D nomor 1-10)",
+        "Buat denah kursi studio",
         commands.generate_seats,
         (_add_seat_generate_fields,),
     ),
@@ -747,11 +747,7 @@ def _register_actions(parser: argparse.ArgumentParser, actions: Sequence[Action]
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Cinema Ticketing Management System CLI.",
-        epilog=(
-            "Contoh: %(prog)s cinema list --city Jakarta | "
-            "%(prog)s movie create --title 'Inception' --duration-minutes 148 | "
-            "%(prog)s showtime availability --showtime-id 1"
-        ),
+        epilog="Gunakan MODUL AKSI --help untuk melihat argumen.",
     )
     parser.add_argument("--check-db", action="store_true", help="Periksa koneksi PostgreSQL")
     modules = parser.add_subparsers(dest="command", title="modul")

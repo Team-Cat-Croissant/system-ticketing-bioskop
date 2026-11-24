@@ -5,14 +5,13 @@ from decimal import Decimal
 
 from psycopg.errors import CheckViolation, ForeignKeyViolation, UniqueViolation
 
-from cinema_ticketing.core.enums import BookingStatus, PaymentStatus
+from cinema_ticketing.core.enums import PaymentStatus
 from cinema_ticketing.core.exceptions import ConflictError, NotFoundError, ValidationError
 from cinema_ticketing.modules.bookings.repository import BookingRepository
 from cinema_ticketing.modules.bookings.service import BookingService
 from cinema_ticketing.modules.payments.models import Payment, PaymentResult
 from cinema_ticketing.modules.payments.repository import PaymentRepository
 from cinema_ticketing.modules.payments.validators import (
-    generate_payment_reference,
     validate_payment_amount,
     validate_payment_method,
     validate_payment_reference,
@@ -37,46 +36,23 @@ class PaymentService(ReadService[Payment]):
         simulate_success: bool = True,
         paid_at: datetime | None = None,
     ) -> PaymentResult:
-        """Mencatat satu percobaan pembayaran dan mengubah status secara atomik.
-
-        Percobaan sukses menulis payment ``SUCCESS`` serta mengubah booking menjadi
-        ``PAID`` dan tiket menjadi ``ISSUED`` dalam satu transaksi yang sama. Percobaan
-        gagal hanya mencatat payment ``FAILED`` dan membiarkan booking tetap ``PENDING``
-        agar dapat di-retry.
-
-        Exception apa pun — termasuk kegagalan saat memperbarui booking/tiket —
-        membatalkan seluruh perubahan (ACID rollback).
-        """
+        """Catat pembayaran. Jika sukses, terbitkan tiket dalam transaksi yang sama."""
         valid_amount = validate_payment_amount(amount)
         valid_method = validate_payment_method(payment_method)
-        reference = (
-            validate_payment_reference(provider_reference)
-            if provider_reference is not None
-            else generate_payment_reference()
-        )
-        effective_time = paid_at or datetime.now(UTC)
+        reference = validate_payment_reference(provider_reference)
+        if paid_at is not None and (
+            not isinstance(paid_at, datetime) or paid_at.utcoffset() is None
+        ):
+            raise ValidationError("Waktu pembayaran harus menyertakan zona waktu.")
         status = PaymentStatus.SUCCESS if simulate_success else PaymentStatus.FAILED
 
         try:
             with self._database.transaction() as connection:
-                booking_repo = BookingRepository(connection)
                 payment_repo = self.repository_type(connection)
-
-                booking = booking_repo.get(booking_id)
-                if booking is None:
-                    raise NotFoundError(f"Booking dengan ID {booking_id} tidak ditemukan.")
-
+                booking = BookingService.require_payable(connection, booking_id)
                 if payment_repo.get_success_by_booking(booking_id) is not None:
                     raise ConflictError(
                         "Booking sudah memiliki pembayaran SUCCESS; pembayaran ulang ditolak."
-                    )
-                if booking.status != BookingStatus.PENDING:
-                    raise ConflictError(
-                        f"Booking berstatus {booking.status.value}, tidak dapat dibayar."
-                    )
-                if booking.expires_at <= effective_time:
-                    raise ConflictError(
-                        "Masa reservasi booking telah kadaluarsa, pembayaran ditolak."
                     )
                 if valid_amount != booking.total_amount:
                     raise ValidationError(
@@ -84,8 +60,9 @@ class PaymentService(ReadService[Payment]):
                         f"({booking.total_amount})."
                     )
 
-                # Percobaan dicatat lebih dahulu; bila mark_paid gagal, INSERT ini ikut
-                # di-ROLLBACK sehingga tidak ada payment setengah jadi.
+                effective_time = paid_at or datetime.now(UTC)
+                if status == PaymentStatus.SUCCESS and paid_at is not None:
+                    BookingService.validate_recorded_payment_time(booking, paid_at)
                 payment = payment_repo.create(
                     booking_id=booking_id,
                     provider_reference=reference,
@@ -98,7 +75,9 @@ class PaymentService(ReadService[Payment]):
                 if status != PaymentStatus.SUCCESS:
                     return PaymentResult(payment=payment, booking=booking, tickets=[])
 
-                paid = BookingService.mark_paid(connection, booking_id, paid_at=effective_time)
+                paid = BookingService._issue_paid_booking(
+                    connection, booking, paid_at=effective_time
+                )
                 return PaymentResult(
                     payment=payment,
                     booking=paid.booking,

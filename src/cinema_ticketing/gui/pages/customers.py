@@ -1,4 +1,4 @@
-"""GUI Customer/Profile milik Yusep; semua operasi melalui service domain."""
+"""Halaman pelanggan dan profil."""
 
 import tkinter as tk
 from tkinter import messagebox, ttk

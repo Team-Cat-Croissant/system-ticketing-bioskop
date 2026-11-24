@@ -1,12 +1,14 @@
 """GUI Jadwal Tayang dan Ketersediaan Kursi; semua operasi melalui service domain."""
 
 import tkinter as tk
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from tkinter import messagebox, ttk
 
 from cinema_ticketing.core.enums import ShowtimeStatus
 from cinema_ticketing.core.exceptions import ValidationError
+from cinema_ticketing.gui import WIB
+from cinema_ticketing.gui.catalog import list_catalog
 from cinema_ticketing.gui.components.seat_map import SeatMap
 from cinema_ticketing.gui.components.table import DataTable
 from cinema_ticketing.modules.cinemas.models import Cinema, Studio
@@ -15,7 +17,6 @@ from cinema_ticketing.modules.movies.models import Movie, Showtime, ShowtimeSeat
 from cinema_ticketing.modules.movies.service import MovieService, ShowtimeService
 
 PAGE_SIZE = 25
-WIB = timezone(timedelta(hours=7), "WIB")
 
 
 def parse_showtime_start(date_text: str, time_text: str) -> datetime:
@@ -147,8 +148,7 @@ class ShowtimesPage(ttk.Frame):
         self.next.state(["disabled"])
 
     def on_show(self) -> None:
-        if not self._loaded:
-            self.load(reset=True)
+        self.load(reset=not self._loaded, refresh_options=True)
 
     def _selected_filters(self) -> tuple[bool, int | None, int | None]:
         upcoming_only = self.upcoming_only_var.get()
@@ -156,52 +156,74 @@ class ShowtimesPage(ttk.Frame):
         studio_id = self._studio_options.get(self.studio_filter_var.get())
         return upcoming_only, movie_id, studio_id
 
-    def load(self, *, reset: bool = False, offset: int | None = None) -> None:
+    def _set_options(
+        self, movies: list[Movie], cinemas: list[Cinema], studios: list[Studio]
+    ) -> None:
+        _, selected_movie, selected_studio = self._selected_filters()
+        cinema_names = {cinema.id: cinema.name for cinema in cinemas}
+        self._movie_names = {movie.id: movie.title for movie in movies}
+        self._studio_names = {
+            studio.id: (
+                f"{cinema_names.get(studio.cinema_id, f'Bioskop #{studio.cinema_id}')} "
+                f"— {studio.studio_name}"
+            )
+            for studio in studios
+        }
+        self._movie_options = {f"{name} (#{key})": key for key, name in self._movie_names.items()}
+        self._studio_options = {f"{name} (#{key})": key for key, name in self._studio_names.items()}
+        for combo, variable, options, selected, fallback in (
+            (
+                self.movie_combo,
+                self.movie_filter_var,
+                self._movie_options,
+                selected_movie,
+                "Semua film",
+            ),
+            (
+                self.studio_combo,
+                self.studio_filter_var,
+                self._studio_options,
+                selected_studio,
+                "Semua studio",
+            ),
+        ):
+            combo.configure(values=[fallback, *options])
+            variable.set(
+                next((label for label, key in options.items() if key == selected), fallback)
+            )
+
+    def load(
+        self, *, reset: bool = False, offset: int | None = None, refresh_options: bool = False
+    ) -> None:
         if self.app.tasks.busy:
             return
         upcoming_only, movie_id, studio_id = self._selected_filters()
         target_offset = 0 if reset else self.offset if offset is None else max(0, offset)
+        fetch_options = refresh_options or not self._loaded
 
         def work():
-            all_movies: list[Movie] = self.movies.list(limit=500, offset=0)
-            all_cinemas: list[Cinema] = self.cinemas.list(limit=500, offset=0)
-            all_studios: list[Studio] = self.studios.list(limit=500, offset=0)
-            if upcoming_only:
-                rows = self.service.list_upcoming(
-                    movie_id=movie_id,
-                    studio_id=studio_id,
-                    limit=PAGE_SIZE + 1,
-                    offset=target_offset,
+            options = None
+            if fetch_options:
+                options = (
+                    list_catalog(self.movies.list),
+                    list_catalog(self.cinemas.list),
+                    list_catalog(self.studios.list),
                 )
-            else:
-                rows = self.service.list(limit=PAGE_SIZE + 1, offset=target_offset)
-            return rows, all_movies, all_cinemas, all_studios
+            rows = self.service.list_filtered(
+                upcoming_only=upcoming_only,
+                movie_id=movie_id,
+                studio_id=studio_id,
+                limit=PAGE_SIZE + 1,
+                offset=target_offset,
+            )
+            return rows, options
 
         def show(result):
-            rows, all_movies, all_cinemas, all_studios = result
+            rows, options = result
             self._loaded = True
             self.offset = target_offset
-
-            cinema_map = {c.id: c for c in all_cinemas}
-            self._movie_names = {m.id: m.title for m in all_movies}
-            self._studio_names = {}
-            for s in all_studios:
-                c = cinema_map.get(s.cinema_id)
-                c_name = c.name if c else f"Bioskop #{s.cinema_id}"
-                self._studio_names[s.id] = f"{c_name} — {s.studio_name}"
-
-            self._movie_options = {f"{m.title} (#{m.id})": m.id for m in all_movies if m.is_active}
-            self.movie_combo.configure(values=["Semua film", *self._movie_options.keys()])
-            if self.movie_filter_var.get() not in ("Semua film", *self._movie_options.keys()):
-                self.movie_filter_var.set("Semua film")
-
-            self._studio_options = {
-                f"{self._studio_names[s.id]} (#{s.id})": s.id for s in all_studios if s.is_active
-            }
-            self.studio_combo.configure(values=["Semua studio", *self._studio_options.keys()])
-            if self.studio_filter_var.get() not in ("Semua studio", *self._studio_options.keys()):
-                self.studio_filter_var.set("Semua studio")
-
+            if options is not None:
+                self._set_options(*options)
             self._rows = {row.id: row for row in rows[:PAGE_SIZE]}
             self.table.tree.delete(*self.table.tree.get_children())
             for st in self._rows.values():
@@ -236,7 +258,7 @@ class ShowtimesPage(ttk.Frame):
             self.upcoming_only_var.set(True)
             self.movie_filter_var.set("Semua film")
             self.studio_filter_var.set("Semua studio")
-            self.load(reset=True)
+            self.load(reset=True, refresh_options=True)
 
     def selected_showtime(self) -> Showtime | None:
         selection = self.table.tree.selection()

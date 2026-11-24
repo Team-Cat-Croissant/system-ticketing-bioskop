@@ -1,1 +1,1 @@
-"""Movie dan showtime — owner: Falih."""
+"""Movie dan showtime."""

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
 from cinema_ticketing.core.exceptions import ValidationError
+from cinema_ticketing.shared.limits import MAX_MONEY_AMOUNT
 from cinema_ticketing.shared.validators import required_text
 
 AGE_RATINGS = frozenset({"SU", "13+", "17+", "21+"})
@@ -50,11 +51,14 @@ def validate_age_rating(value: str) -> str:
 def validate_base_price(value: Decimal | str | int | float) -> Decimal:
     """Validasi harga dasar tiket: tidak boleh negatif, presisi 2 desimal."""
     try:
-        price = Decimal(str(value)).quantize(Decimal("0.01"))
+        price = Decimal(str(value))
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise ValidationError("Harga dasar tiket tidak valid.") from exc
 
-    if price < Decimal("0.00"):
+    if not price.is_finite() or price.copy_abs() > MAX_MONEY_AMOUNT:
+        raise ValidationError("Harga dasar tiket di luar batas nominal yang didukung.")
+    price = price.quantize(Decimal("0.01"))
+    if price < 0:
         raise ValidationError("Harga dasar tiket tidak boleh bernilai negatif.")
     return price
 

@@ -19,7 +19,6 @@ class Settings:
     app_name: str = "Cinema Ticketing Management System"
 
     def __post_init__(self) -> None:
-        # Kompatibilitas .env lama; psycopg menerima URI PostgreSQL standar.
         url = self.database_url.replace("postgresql+psycopg://", "postgresql://", 1)
         try:
             if not url.startswith(("postgresql://", "postgres://")):

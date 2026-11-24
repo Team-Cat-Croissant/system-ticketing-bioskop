@@ -1,1 +1,1 @@
-"""Booking dan ticket — owner: Adam."""
+"""Booking dan ticket."""

@@ -6,11 +6,12 @@ from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
 from cinema_ticketing.core.exceptions import ValidationError
+from cinema_ticketing.shared.limits import MAX_MONEY_AMOUNT
 from cinema_ticketing.shared.validators import required_text
 
 CENT = Decimal("0.01")
 MIN_PAYMENT_AMOUNT = CENT
-MAX_PAYMENT_AMOUNT = Decimal("9999999999.99")
+MAX_PAYMENT_AMOUNT = MAX_MONEY_AMOUNT
 MAX_PAYMENT_METHOD_LENGTH = 24
 MAX_PAYMENT_REFERENCE_LENGTH = 100
 
@@ -29,13 +30,14 @@ def validate_payment_amount(value: Decimal | int | str) -> Decimal:
         raise ValidationError("Nominal pembayaran harus berupa angka yang valid.") from exc
     if not amount.is_finite():
         raise ValidationError("Nominal pembayaran harus berupa angka berhingga.")
-    if amount != amount.quantize(CENT):
-        raise ValidationError("Nominal pembayaran maksimal dua angka desimal.")
-    if amount <= 0:
-        raise ValidationError("Nominal pembayaran harus lebih besar dari nol.")
     if amount > MAX_PAYMENT_AMOUNT:
         raise ValidationError("Nominal pembayaran melebihi batas NUMERIC(12,2).")
-    return amount.quantize(CENT)
+    if amount <= 0:
+        raise ValidationError("Nominal pembayaran harus lebih besar dari nol.")
+    rounded = amount.quantize(CENT)
+    if amount != rounded:
+        raise ValidationError("Nominal pembayaran maksimal dua angka desimal.")
+    return rounded
 
 
 def validate_payment_method(value: str) -> str:

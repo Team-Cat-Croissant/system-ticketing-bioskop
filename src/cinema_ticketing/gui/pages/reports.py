@@ -2,15 +2,14 @@
 
 import tkinter as tk
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from tkinter import ttk
 
 from cinema_ticketing.core.exceptions import ValidationError
+from cinema_ticketing.gui import WIB
 from cinema_ticketing.gui.components.table import DataTable
 from cinema_ticketing.modules.reports.service import ReportService
 from cinema_ticketing.modules.reports.validators import validate_report_range
-
-WIB = timezone(timedelta(hours=7), "WIB")
 
 
 @dataclass(frozen=True)

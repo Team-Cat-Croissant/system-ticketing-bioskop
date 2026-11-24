@@ -34,11 +34,9 @@ class TaskRunner:
             self.busy = False
             self.on_busy(False)
             try:
-                result = future.result()
+                on_success(future.result())
             except Exception as exc:
                 self.on_error(exc)
-            else:
-                on_success(result)
 
         self._poll_id = self.root.after(50, poll)
         return True

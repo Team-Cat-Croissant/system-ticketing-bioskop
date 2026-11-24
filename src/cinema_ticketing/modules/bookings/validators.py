@@ -6,13 +6,11 @@ from datetime import UTC, datetime
 
 from cinema_ticketing.core.exceptions import ValidationError
 
-# Pola regex kode booking: 4–32 karakter alfanumerik kapital, strip, atau underscore.
-BOOKING_CODE_PATTERN = re.compile(r"^[A-Z0-9_-]{4,32}$")
+MAX_BOOKING_CODE_LENGTH = 24
+BOOKING_CODE_PATTERN = re.compile(rf"^[A-Z0-9_-]{{4,{MAX_BOOKING_CODE_LENGTH}}}$")
 
-# Batas kuota maksimal kursi yang dapat dipesan dalam satu transaksi pemesanan.
 MAX_SEATS_PER_BOOKING = 10
 
-# Durasi standar (menit) penahanan kursi (hold) sebelum kedaluwarsa otomatis.
 DEFAULT_EXPIRATION_MINUTES = 15
 
 
@@ -24,13 +22,12 @@ def generate_booking_code() -> str:
 
 
 def validate_booking_code(value: str) -> str:
-    """Validasi format kode booking (4–32 karakter alfanumerik kapital, strip, atau underscore)."""
     if not isinstance(value, str):
         raise ValidationError("Kode booking harus berupa teks.")
     code = value.strip().upper()
     if not BOOKING_CODE_PATTERN.fullmatch(code):
         raise ValidationError(
-            "Kode booking harus berupa 4–32 karakter alfanumerik "
+            f"Kode booking harus berupa 4–{MAX_BOOKING_CODE_LENGTH} karakter alfanumerik "
             "(huruf kapital, angka, strip, atau underscore)."
         )
     return code

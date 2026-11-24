@@ -44,8 +44,7 @@ def apply_migrations(
         if not applied and legacy_exists:
             if not adopt_alembic:
                 raise ValueError(
-                    "Skema Alembic terdeteksi. Gunakan --adopt-alembic untuk beralih "
-                    "tanpa membuat ulang tabel atau menghapus data."
+                    "Skema Alembic terdeteksi. Gunakan adopt_alembic=True pada apply_migrations."
                 )
             rows = connection.execute("SELECT version_num FROM alembic_version").fetchall()
             if len(rows) != 1 or rows[0][0] not in {"0001", "0002"}:

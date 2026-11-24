@@ -1,6 +1,7 @@
 """Layanan domain cinema, studio, dan seat: validasi, transaksi, dan soft delete."""
 
 import re
+from collections import Counter
 from collections.abc import Iterable
 
 from psycopg import Connection
@@ -18,6 +19,7 @@ from cinema_ticketing.shared.validators import required_text
 
 SEAT_ROW_PATTERN = re.compile(r"[A-Z]{1,3}")
 MAX_SEAT_NUMBER = 32767  # seats.seat_number bertipe SMALLINT.
+MAX_SEATS_PER_LAYOUT = 16_383  # Empat parameter per kursi dalam satu INSERT.
 STUDIO_NAME_TAKEN = "Studio dengan nama tersebut sudah ada di bioskop ini."
 
 
@@ -67,7 +69,7 @@ def parse_seat_rows(rows: list[str] | str) -> list[str]:
             raise ValidationError("Baris kursi wajib diisi.")
         if "-" in spec:
             start, _, end = spec.partition("-")
-            if len(start) != 1 or len(end) != 1 or not start.isalpha() or not end.isalpha():
+            if not (len(start) == len(end) == 1 and "A" <= start <= "Z" and "A" <= end <= "Z"):
                 raise ValidationError("Rentang baris harus satu huruf, contoh 'A-E'.")
             if start > end:
                 raise ValidationError("Awal rentang baris tidak boleh setelah akhirnya.")
@@ -81,7 +83,7 @@ def parse_seat_rows(rows: list[str] | str) -> list[str]:
     else:
         raise ValidationError("Baris kursi harus list atau string rentang, contoh 'A-E'.")
     normalized = [normalize_seat_row(row) for row in expanded]
-    duplicates = sorted({row for row in normalized if normalized.count(row) > 1})
+    duplicates = sorted(row for row, count in Counter(normalized).items() if count > 1)
     if duplicates:
         raise ValidationError(f"Baris kursi duplikat: {', '.join(duplicates)}.")
     return normalized
@@ -100,6 +102,21 @@ def build_studio_layout(studio: Studio, seats: Iterable[Seat]) -> StudioLayout:
         total_capacity=sum(len(row_seats) for row_seats in ordered.values()),
         rows=ordered,
     )
+
+
+def require_active_studio(connection: Connection, studio_id: int) -> Studio:
+    """Kunci bioskop lalu studio agar status aktif berlaku sampai transaksi selesai."""
+    studios = StudioRepository(connection)
+    existing = studios.get(studio_id)
+    if existing is None:
+        raise NotFoundError(f"Studio dengan ID {studio_id} tidak ditemukan.")
+    cinema = CinemaRepository(connection).lock(existing.cinema_id, shared=True)
+    if cinema is None or not cinema.is_active:
+        raise ConflictError("Bioskop tidak aktif.")
+    studio = studios.lock(studio_id, shared=True)
+    if studio is None or not studio.is_active or studio.cinema_id != cinema.id:
+        raise ConflictError("Studio tidak aktif atau lokasinya telah berubah.")
+    return studio
 
 
 class CinemaService(ReadService[Cinema]):
@@ -143,12 +160,14 @@ class CinemaService(ReadService[Cinema]):
         """Nonaktifkan bioskop beserta seluruh studio dan kursinya dalam satu transaksi."""
         with self._database.transaction() as connection:
             cinema_repository = CinemaRepository(connection)
-            cinema = cinema_repository.get(cinema_id)
+            cinema = cinema_repository.lock(cinema_id)
             if cinema is None:
                 raise NotFoundError(f"Bioskop dengan ID {cinema_id} tidak ditemukan.")
             if not cinema.is_active:
                 return
             seat_repository = SeatRepository(connection)
+            if seat_repository.has_live_bookings(cinema_id=cinema_id):
+                raise ConflictError("Bioskop memiliki reservasi aktif atau booking lunas.")
             studio_repository = StudioRepository(connection)
             seat_repository.deactivate_by_cinema(cinema_id)
             studio_repository.deactivate_by_cinema(cinema_id)
@@ -161,13 +180,22 @@ class CinemaService(ReadService[Cinema]):
         with self._database.transaction() as connection:
             return self.repository_type(connection).list_active(city, limit=limit, offset=offset)
 
+    def list_filtered(
+        self, city: str | None = None, *, active_only: bool, limit: int = 100, offset: int = 0
+    ) -> list[Cinema]:
+        city = normalize_city(city)
+        with self._database.transaction() as connection:
+            return self.repository_type(connection).list_filtered(
+                city, active_only=active_only, limit=limit, offset=offset
+            )
+
 
 class StudioService(ReadService[Studio]):
     repository_type = StudioRepository
 
     @staticmethod
     def _require_active_cinema(connection: Connection, cinema_id: int) -> None:
-        cinema = CinemaRepository(connection).get(cinema_id)
+        cinema = CinemaRepository(connection).lock(cinema_id, shared=True)
         if cinema is None:
             raise NotFoundError(f"Bioskop dengan ID {cinema_id} tidak ditemukan.")
         if not cinema.is_active:
@@ -223,9 +251,14 @@ class StudioService(ReadService[Studio]):
             studio = repository.get(studio_id)
             if studio is None:
                 raise NotFoundError(f"Studio dengan ID {studio_id} tidak ditemukan.")
-            if not studio.is_active:
+            CinemaRepository(connection).lock(studio.cinema_id, shared=True)
+            studio = repository.lock(studio_id)
+            if studio is None or not studio.is_active:
                 return
-            SeatRepository(connection).deactivate_by_studio(studio_id)
+            seats = SeatRepository(connection)
+            if seats.has_live_bookings(studio_id=studio_id):
+                raise ConflictError("Studio memiliki reservasi aktif atau booking lunas.")
+            seats.deactivate_by_studio(studio_id)
             repository.deactivate(studio_id)
 
     def list_by_cinema(self, cinema_id: int, active_only: bool = True) -> list[Studio]:
@@ -236,14 +269,29 @@ class StudioService(ReadService[Studio]):
 class SeatService(ReadService[Seat]):
     repository_type = SeatRepository
 
-    @staticmethod
-    def _require_active_studio(connection: Connection, studio_id: int) -> Studio:
-        studio = StudioRepository(connection).get(studio_id)
-        if studio is None:
-            raise NotFoundError(f"Studio dengan ID {studio_id} tidak ditemukan.")
-        if not studio.is_active:
-            raise ConflictError("Studio tidak aktif sehingga kursi tidak dapat dikelola.")
-        return studio
+    def list_by_studio(self, studio_id: int, active_only: bool = True) -> list[Seat]:
+        with self._database.transaction() as connection:
+            if StudioRepository(connection).get(studio_id) is None:
+                raise NotFoundError(f"Studio dengan ID {studio_id} tidak ditemukan.")
+            return self.repository_type(connection).list_by_studio(studio_id, active_only)
+
+    def deactivate_seat(self, seat_id: int) -> None:
+        with self._database.transaction() as connection:
+            repository = self.repository_type(connection)
+            seat = repository.get(seat_id)
+            if seat is None:
+                raise NotFoundError(f"Kursi dengan ID {seat_id} tidak ditemukan.")
+            if not seat.is_active:
+                return
+            require_active_studio(connection, seat.studio_id)
+            locked_seat = repository.lock(seat_id)
+            if locked_seat is None or not locked_seat.is_active:
+                return
+            if locked_seat.studio_id != seat.studio_id:
+                raise ConflictError("Studio kursi telah berubah.")
+            if repository.has_live_bookings(seat_id=seat_id):
+                raise ConflictError("Kursi memiliki reservasi aktif atau booking lunas.")
+            repository.deactivate(seat_id)
 
     def create_seat(
         self, studio_id: int, seat_row: str, seat_number: int, seat_class: str = "REGULAR"
@@ -253,7 +301,7 @@ class SeatService(ReadService[Seat]):
         seat_class = normalize_seat_class(seat_class)
         try:
             with self._database.transaction() as connection:
-                self._require_active_studio(connection, studio_id)
+                require_active_studio(connection, studio_id)
                 return SeatRepository(connection).create(
                     studio_id, seat_row, seat_number, seat_class
                 )
@@ -273,6 +321,8 @@ class SeatService(ReadService[Seat]):
     ) -> list[Seat]:
         row_labels = parse_seat_rows(rows)
         validate_seat_number(seats_per_row)
+        if len(row_labels) * seats_per_row > MAX_SEATS_PER_LAYOUT:
+            raise ValidationError(f"Satu pembuatan denah maksimal {MAX_SEATS_PER_LAYOUT} kursi.")
         seat_class = normalize_seat_class(seat_class)
         plan = [
             (row, number, seat_class)
@@ -281,7 +331,7 @@ class SeatService(ReadService[Seat]):
         ]
         try:
             with self._database.transaction() as connection:
-                self._require_active_studio(connection, studio_id)
+                require_active_studio(connection, studio_id)
                 return SeatRepository(connection).batch_create(studio_id, plan)
         except UniqueViolation as exc:
             if exc.diag.constraint_name == "uq_seats_studio_id":
@@ -290,6 +340,6 @@ class SeatService(ReadService[Seat]):
 
     def get_layout(self, studio_id: int) -> StudioLayout:
         with self._database.transaction() as connection:
-            studio = self._require_active_studio(connection, studio_id)
+            studio = require_active_studio(connection, studio_id)
             seats = SeatRepository(connection).list_by_studio(studio_id, active_only=True)
         return build_studio_layout(studio, seats)

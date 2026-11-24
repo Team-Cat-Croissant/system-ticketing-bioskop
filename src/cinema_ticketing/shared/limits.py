@@ -1,6 +1,9 @@
 """Batas input bersama yang mengikuti tipe PostgreSQL dan kontrak aplikasi."""
 
+from decimal import Decimal
+
 MAX_BIGINT = 9223372036854775807
+MAX_MONEY_AMOUNT = Decimal("9999999999.99")
 DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 1000
 DEFAULT_TEXT_MAX_LENGTH = 120

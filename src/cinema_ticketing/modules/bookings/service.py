@@ -7,7 +7,7 @@ from psycopg import Connection
 from psycopg.errors import CheckViolation, ForeignKeyViolation, UniqueViolation
 
 from cinema_ticketing.core.enums import BookingStatus, ShowtimeStatus, TicketStatus
-from cinema_ticketing.core.exceptions import ConflictError, NotFoundError
+from cinema_ticketing.core.exceptions import ConflictError, NotFoundError, ValidationError
 from cinema_ticketing.modules.bookings.models import Booking, BookingWithTickets, Ticket
 from cinema_ticketing.modules.bookings.repository import BookingRepository, TicketRepository
 from cinema_ticketing.modules.bookings.validators import (
@@ -18,8 +18,11 @@ from cinema_ticketing.modules.bookings.validators import (
     validate_seat_selection,
 )
 from cinema_ticketing.modules.cinemas.repository import SeatRepository
+from cinema_ticketing.modules.cinemas.service import require_active_studio
 from cinema_ticketing.modules.customers.repository import CustomerRepository
+from cinema_ticketing.modules.movies.models import Showtime
 from cinema_ticketing.modules.movies.repository import ShowtimeRepository
+from cinema_ticketing.shared.limits import MAX_MONEY_AMOUNT
 from cinema_ticketing.shared.service import ReadService
 
 
@@ -40,11 +43,7 @@ class TicketService(ReadService[Ticket]):
 
 
 class BookingService(ReadService[Booking]):
-    """Service utama untuk mengelola siklus hidup pemesanan dan tiket.
-
-    Subclass ReadService[Booking] yang mengenkapsulasi transaksi atomic (ACID)
-    serta koordinasi antarmodul (Customer, Showtime, Seat).
-    """
+    """Aturan siklus hidup pemesanan dan tiket."""
 
     repository_type = BookingRepository
     ticket_repository_type = TicketRepository
@@ -58,10 +57,7 @@ class BookingService(ReadService[Booking]):
         expires_in_minutes: int = DEFAULT_EXPIRATION_MINUTES,
         booking_code: str | None = None,
     ) -> BookingWithTickets:
-        """Membuat reservasi booking (PENDING) dan tiket (RESERVED) secara atomik.
-
-        Exception apa pun akan membatalkan seluruh perubahan (ACID Rollback).
-        """
+        """Buat booking PENDING dan tiket RESERVED dalam satu transaksi."""
         valid_seats = validate_seat_selection(seat_ids)
         valid_minutes = validate_expiration_minutes(expires_in_minutes)
         code = (
@@ -78,17 +74,16 @@ class BookingService(ReadService[Booking]):
                 booking_repo = self.repository_type(connection)
                 ticket_repo = self.ticket_repository_type(connection)
 
-                # 1. Validasi keberadaan dan keaktifan pelanggan lewat CustomerRepository
                 customer = customer_repo.get(customer_id)
                 if customer is None:
                     raise NotFoundError(f"Pelanggan dengan ID {customer_id} tidak ditemukan.")
-                if not getattr(customer, "is_active", True):
+                if not customer.is_active:
                     raise ConflictError(f"Pelanggan dengan ID {customer_id} sedang nonaktif.")
 
-                # 2. Validasi jadwal penayangan film lewat ShowtimeRepository
                 showtime = showtime_repo.get(showtime_id)
                 if showtime is None:
                     raise NotFoundError(f"Jadwal dengan ID {showtime_id} tidak ditemukan.")
+                showtime = self._lock_showtime_at_active_venue(connection, showtime)
                 if showtime.status != ShowtimeStatus.SCHEDULED:
                     raise ConflictError(
                         f"Jadwal penayangan berstatus {showtime.status.value}, "
@@ -96,9 +91,13 @@ class BookingService(ReadService[Booking]):
                     )
                 if showtime.starts_at <= datetime.now(UTC):
                     raise ConflictError("Jadwal penayangan sudah dimulai atau telah lewat.")
+                total_amount = showtime.base_price * Decimal(len(valid_seats))
+                if total_amount <= 0:
+                    raise ValidationError("Reservasi Rp0 tidak didukung. Pilih jadwal berbayar.")
+                if total_amount > MAX_MONEY_AMOUNT:
+                    raise ValidationError("Total booking melebihi batas nominal yang didukung.")
 
-                # 3. Validasi kursi fisik studio lewat SeatRepository.get_many
-                seats = seat_repo.get_many(valid_seats)
+                seats = seat_repo.get_many(valid_seats, shared=True)
                 seat_map = {s.seat_id: s for s in seats}
 
                 for sid in valid_seats:
@@ -113,16 +112,19 @@ class BookingService(ReadService[Booking]):
                             f"bukan studio jadwal ({showtime.studio_id})."
                         )
 
-                # 4. Pre-check ketersediaan kursi aktif
+                booking_repo.expire_pending(
+                    datetime.now(UTC), showtime_id=showtime_id, seat_ids=valid_seats
+                )
                 active_seats = ticket_repo.get_active_seat_ids(showtime_id, valid_seats)
                 if active_seats:
                     raise ConflictError(
                         f"Kursi {sorted(active_seats)} sudah dipesan untuk jadwal ini."
                     )
 
-                # 5. Hitung total dan buat record booking
-                total_amount = showtime.base_price * Decimal(len(valid_seats))
-                expires_at = datetime.now(UTC) + timedelta(minutes=valid_minutes)
+                now = datetime.now(UTC)
+                if showtime.starts_at <= now:
+                    raise ConflictError("Jadwal penayangan sudah dimulai atau telah lewat.")
+                expires_at = min(now + timedelta(minutes=valid_minutes), showtime.starts_at)
 
                 booking = booking_repo.create(
                     customer_id=customer_id,
@@ -132,7 +134,7 @@ class BookingService(ReadService[Booking]):
                     status=BookingStatus.PENDING,
                 )
 
-                # 6. Buat tiket berstatus RESERVED dengan snapshot harga showtime
+                # Harga tiket mengikuti harga saat reservasi dibuat.
                 seat_prices = [(sid, showtime.base_price) for sid in valid_seats]
                 tickets = ticket_repo.batch_create(
                     booking_id=booking.booking_id,
@@ -261,92 +263,134 @@ class BookingService(ReadService[Booking]):
     def expire_stale_bookings(
         self, *, reference_time: datetime | None = None, limit: int = 100
     ) -> int:
-        """Batch cleaner untuk menandai booking PENDING yang telah kadaluarsa menjadi EXPIRED."""
-        now = reference_time or datetime.now(UTC)
-        expired_count = 0
+        """Akhiri hingga limit reservasi yang sudah kedaluwarsa."""
         with self._database.transaction() as connection:
-            booking_repo = self.repository_type(connection)
-            ticket_repo = self.ticket_repository_type(connection)
-
-            stale_bookings = booking_repo.list_expired_pending(now, limit=limit)
-            for booking in stale_bookings:
-                updated = booking_repo.update_status(
-                    booking.booking_id,
-                    BookingStatus.EXPIRED,
-                    expected_status=BookingStatus.PENDING,
-                )
-                if updated is not None:
-                    ticket_repo.update_status_by_booking(booking.booking_id, TicketStatus.EXPIRED)
-                    expired_count += 1
-        return expired_count
+            return self.repository_type(connection).expire_pending(
+                reference_time or datetime.now(UTC), limit=limit
+            )
 
     def validate_payable(
         self, booking_id: int, *, reference_time: datetime | None = None
     ) -> Booking:
-        """Memvalidasi apakah booking dapat dibayar (harus PENDING dan belum lewat expires_at)."""
-        now = reference_time or datetime.now(UTC)
+        """Periksa jadwal, status booking, dan batas waktu reservasi."""
         with self._database.transaction() as connection:
-            booking = self.repository_type(connection).get(booking_id)
-            if booking is None:
-                raise NotFoundError(f"Booking dengan ID {booking_id} tidak ditemukan.")
-            if booking.status != BookingStatus.PENDING:
-                raise ConflictError(
-                    f"Booking berstatus {booking.status}, tidak dapat diproses pembayarannya."
-                )
-            if booking.expires_at <= now:
-                raise ConflictError("Masa reservasi booking telah kadaluarsa, pembayaran ditolak.")
-            return booking
+            return self.require_payable(connection, booking_id, reference_time=reference_time)
+
+    def payment_preview(self, booking_id: int) -> tuple[Booking, str | None]:
+        with self._database.transaction() as connection:
+            try:
+                return self.require_payable(connection, booking_id), None
+            except ConflictError as exc:
+                booking = self.repository_type(connection).get(booking_id)
+                if booking is None:
+                    raise NotFoundError(f"Booking dengan ID {booking_id} tidak ditemukan.") from exc
+                return booking, str(exc)
+
+    @staticmethod
+    def _lock_showtime_at_active_venue(connection: Connection, showtime: Showtime) -> Showtime:
+        require_active_studio(connection, showtime.studio_id)
+        locked = ShowtimeRepository(connection).get_for_reservation(showtime.id)
+        if locked is None or locked.studio_id != showtime.studio_id:
+            raise ConflictError("Lokasi jadwal telah berubah. Muat ulang jadwal.")
+        return locked
 
     @classmethod
-    def mark_paid(
-        cls,
-        connection: Connection,
-        booking_id: int,
-        *,
-        paid_at: datetime | None = None,
-    ) -> BookingWithTickets:
-        """Kontrak lintas domain untuk modul Payment (Dimas).
-
-        Memperbarui status booking menjadi PAID dan seluruh tiket menjadi ISSUED
-        menggunakan koneksi transaksi psycopg yang sama milik modul payment.
-        """
-        effective_time = paid_at or datetime.now(UTC)
-        booking_repo = cls.repository_type(connection)
-        ticket_repo = cls.ticket_repository_type(connection)
-
-        booking = booking_repo.get(booking_id)
+    def _lock_for_payment(
+        cls, connection: Connection, booking_id: int
+    ) -> tuple[Booking, Showtime | None]:
+        # Bioskop, studio, jadwal, kursi, lalu booking.
+        showtime = ShowtimeRepository(connection).get_for_payment(booking_id, shared=False)
+        if showtime is not None:
+            showtime = cls._lock_showtime_at_active_venue(connection, showtime)
+            tickets = cls.ticket_repository_type(connection).list_by_booking(booking_id)
+            seats = SeatRepository(connection).get_many(
+                [ticket.seat_id for ticket in tickets], shared=True
+            )
+            if len(seats) != len(tickets) or any(
+                not seat.is_active or seat.studio_id != showtime.studio_id for seat in seats
+            ):
+                raise ConflictError("Kursi pada booking sudah tidak tersedia.")
+        booking = cls.repository_type(connection).lock(booking_id)
         if booking is None:
             raise NotFoundError(f"Booking dengan ID {booking_id} tidak ditemukan.")
+        return booking, showtime
 
-        if booking.status == BookingStatus.PAID:
-            tickets = ticket_repo.list_by_booking(booking_id)
-            return BookingWithTickets(booking=booking, tickets=tickets)
-
+    @staticmethod
+    def _check_payable(booking: Booking, showtime: Showtime | None, now: datetime) -> None:
         if booking.status != BookingStatus.PENDING:
-            raise ConflictError(
-                f"Booking berstatus {booking.status}, tidak dapat diubah menjadi PAID."
-            )
+            raise ConflictError(f"Booking berstatus {booking.status.value}, tidak dapat dibayar.")
+        if booking.expires_at <= now:
+            raise ConflictError("Masa reservasi booking telah kedaluwarsa.")
+        if booking.total_amount <= 0:
+            raise ConflictError("Pembayaran booking Rp0 tidak didukung.")
+        if showtime is None or showtime.status != ShowtimeStatus.SCHEDULED:
+            raise ConflictError("Jadwal penayangan tidak dapat dibayar.")
+        if showtime.starts_at <= now:
+            raise ConflictError("Jadwal penayangan sudah dimulai atau telah lewat.")
 
-        if booking.expires_at <= effective_time:
-            raise ConflictError(
-                "Masa reservasi booking telah kadaluarsa sebelum pembayaran selesai."
-            )
+    @classmethod
+    def require_payable(
+        cls, connection: Connection, booking_id: int, *, reference_time: datetime | None = None
+    ) -> Booking:
+        booking, showtime = cls._lock_for_payment(connection, booking_id)
+        cls._check_payable(booking, showtime, reference_time or datetime.now(UTC))
+        return booking
 
-        updated_booking = booking_repo.update_status(
-            booking_id, BookingStatus.PAID, expected_status=BookingStatus.PENDING
-        )
+    @classmethod
+    def issue_paid_booking(
+        cls, connection: Connection, booking: Booking, *, paid_at: datetime
+    ) -> BookingWithTickets:
+        """Periksa ulang kelayakan sebelum menerbitkan tiket."""
+        return cls.mark_paid(connection, booking.id, paid_at=paid_at)
+
+    @classmethod
+    def _issue_paid_booking(
+        cls, connection: Connection, booking: Booking, *, paid_at: datetime
+    ) -> BookingWithTickets:
+        """Terbitkan tiket untuk booking terkunci setelah pembayaran sukses tercatat."""
+        booking_repo = cls.repository_type(connection)
+        ticket_repo = cls.ticket_repository_type(connection)
+        booking_id = booking.booking_id
+        updated_booking = booking_repo.mark_paid(booking_id)
         if updated_booking is None:
             raise ConflictError("Status booking telah berubah oleh proses lain.")
 
-        ticket_repo.update_status_by_booking(
-            booking_id, TicketStatus.ISSUED, issued_at=effective_time
-        )
+        ticket_repo.update_status_by_booking(booking_id, TicketStatus.ISSUED, issued_at=paid_at)
         tickets = ticket_repo.list_by_booking(booking_id)
         return BookingWithTickets(booking=updated_booking, tickets=tickets)
+
+    @classmethod
+    def mark_paid(
+        cls, connection: Connection, booking_id: int, *, paid_at: datetime | None = None
+    ) -> BookingWithTickets:
+        """Konfirmasi booking dengan pembayaran sukses yang sudah tercatat."""
+        existing = cls.repository_type(connection).get(booking_id)
+        if existing is not None and existing.status == BookingStatus.PAID:
+            tickets = cls.ticket_repository_type(connection).list_by_booking(booking_id)
+            return BookingWithTickets(booking=existing, tickets=tickets)
+        booking, showtime = cls._lock_for_payment(connection, booking_id)
+        if booking.status == BookingStatus.PAID:
+            tickets = cls.ticket_repository_type(connection).list_by_booking(booking_id)
+            return BookingWithTickets(booking=booking, tickets=tickets)
+        cls._check_payable(booking, showtime, datetime.now(UTC))
+        payment_at = cls.repository_type(connection).successful_payment_time(booking_id)
+        if payment_at is None:
+            raise ConflictError("Pembayaran sukses harus tercatat sebelum tiket diterbitkan.")
+        if paid_at is not None and paid_at != payment_at:
+            raise ValidationError("Waktu penerbitan harus sama dengan waktu pembayaran tercatat.")
+        cls.validate_recorded_payment_time(booking, payment_at)
+        return cls._issue_paid_booking(connection, booking, paid_at=payment_at)
+
+    @staticmethod
+    def validate_recorded_payment_time(booking: Booking, paid_at: datetime) -> None:
+        if paid_at.utcoffset() is None or not booking.created_at <= paid_at <= datetime.now(UTC):
+            raise ValidationError(
+                "Waktu pembayaran harus antara waktu booking dibuat dan sekarang."
+            )
 
     def confirm_payment(
         self, booking_id: int, *, paid_at: datetime | None = None
     ) -> BookingWithTickets:
-        """Standalone helper untuk mengonfirmasi pembayaran dalam transaksi tersendiri."""
+        """Konfirmasi pembayaran yang sudah tercatat dalam transaksi tersendiri."""
         with self._database.transaction() as connection:
             return self.mark_paid(connection, booking_id, paid_at=paid_at)

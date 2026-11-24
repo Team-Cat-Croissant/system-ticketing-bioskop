@@ -6,6 +6,7 @@ from decimal import Decimal
 from cinema_ticketing.core.enums import BookingStatus, TicketStatus
 from cinema_ticketing.modules.bookings.models import Booking, Ticket
 from cinema_ticketing.shared.repository import SQLRepository
+from cinema_ticketing.shared.validators import validate_pagination
 
 # Kolom-kolom eksplisit tabel bookings untuk konsistensi query dan mapping ke model
 BOOKING_COLUMNS = """
@@ -22,18 +23,7 @@ TICKET_COLUMNS = """
 """
 
 
-def _validate_pagination(limit: int, offset: int) -> None:
-    """Helper privat untuk memvalidasi batasan nilai paginasi limit dan offset."""
-    if not 1 <= limit <= 1000 or offset < 0:
-        raise ValueError("Limit harus 1–1000 dan offset tidak boleh negatif.")
-
-
 class BookingRepository(SQLRepository[Booking]):
-    """Repository untuk tabel bookings (subclass dari SQLRepository[Booking]).
-
-    Mengenkapsulasi query SQL parameterized (%s) untuk mencegah SQL injection.
-    """
-
     model = Booking
     get_query = f"""
         SELECT {BOOKING_COLUMNS}
@@ -62,7 +52,7 @@ class BookingRepository(SQLRepository[Booking]):
         self, customer_id: int, *, limit: int = 100, offset: int = 0
     ) -> list[Booking]:
         """Mengambil daftar pemesanan milik pelanggan tertentu diurutkan dari yang terbaru."""
-        _validate_pagination(limit, offset)
+        validate_pagination(limit, offset)
         return self._fetch_all(
             f"""
             SELECT {BOOKING_COLUMNS}
@@ -78,7 +68,7 @@ class BookingRepository(SQLRepository[Booking]):
         self, status: BookingStatus, *, limit: int = 100, offset: int = 0
     ) -> list[Booking]:
         """Mengambil daftar pemesanan berdasarkan status booking."""
-        _validate_pagination(limit, offset)
+        validate_pagination(limit, offset)
         return self._fetch_all(
             f"""
             SELECT {BOOKING_COLUMNS}
@@ -140,7 +130,7 @@ class BookingRepository(SQLRepository[Booking]):
 
     def list_expired_pending(self, reference_time: datetime, *, limit: int = 100) -> list[Booking]:
         """Mengambil daftar booking PENDING yang batas waktu hold-nya telah terlampaui."""
-        _validate_pagination(limit, 0)
+        validate_pagination(limit, 0)
         return self._fetch_all(
             f"""
             SELECT {BOOKING_COLUMNS}
@@ -152,13 +142,80 @@ class BookingRepository(SQLRepository[Booking]):
             (BookingStatus.PENDING.value, reference_time, limit),
         )
 
+    def lock(self, booking_id: int) -> Booking | None:
+        return self._fetch_one(self.get_query + " FOR UPDATE", (booking_id,))
+
+    def successful_payment_time(self, booking_id: int) -> datetime | None:
+        row = self._connection.execute(
+            """
+            SELECT COALESCE(paid_at, created_at) FROM payments
+            WHERE booking_id = %s AND status = 'SUCCESS'
+            """,
+            (booking_id,),
+        ).fetchone()
+        return row[0] if row else None
+
+    def mark_paid(self, booking_id: int) -> Booking | None:
+        return self._fetch_one(
+            f"""
+            UPDATE bookings b SET status = 'PAID', updated_at = NOW()
+            WHERE booking_id = %s AND status = 'PENDING' AND EXISTS (
+                SELECT 1 FROM payments p
+                WHERE p.booking_id = b.booking_id AND p.status = 'SUCCESS'
+                  AND p.amount = b.total_amount
+            )
+            RETURNING {BOOKING_COLUMNS}
+            """,
+            (booking_id,),
+        )
+
+    def expire_pending(
+        self,
+        reference_time: datetime,
+        *,
+        limit: int = 100,
+        showtime_id: int | None = None,
+        seat_ids: list[int] | None = None,
+    ) -> int:
+        """Ubah booking dan tiket dalam satu statement, hanya untuk kandidat yang terkunci."""
+        validate_pagination(limit, 0)
+        scope = ""
+        if showtime_id is not None:
+            scope = """
+                AND EXISTS (
+                    SELECT 1 FROM tickets t
+                    WHERE t.booking_id = b.booking_id AND t.showtime_id = %s
+                      AND t.seat_id = ANY(%s) AND t.status = 'RESERVED'
+                )
+            """
+            selection = (showtime_id, seat_ids, len(seat_ids or ()))
+            lock = "FOR UPDATE"
+        else:
+            selection = (limit,)
+            lock = "FOR UPDATE SKIP LOCKED"
+        cursor = self._connection.execute(
+            f"""
+            WITH candidates AS (
+                SELECT b.booking_id FROM bookings b
+                WHERE b.status = 'PENDING' AND b.expires_at <= %s {scope}
+                ORDER BY b.expires_at, b.booking_id
+                LIMIT %s {lock}
+            ), expired AS (
+                UPDATE bookings b SET status = 'EXPIRED', updated_at = NOW()
+                FROM candidates c WHERE b.booking_id = c.booking_id
+                RETURNING b.booking_id
+            ), expired_tickets AS (
+                UPDATE tickets t SET status = 'EXPIRED', updated_at = NOW()
+                FROM expired e WHERE t.booking_id = e.booking_id
+            )
+            SELECT count(*) FROM expired
+            """,
+            (reference_time, *selection),
+        )
+        return cursor.fetchone()[0]
+
 
 class TicketRepository(SQLRepository[Ticket]):
-    """Repository untuk tabel tickets (subclass dari SQLRepository[Ticket]).
-
-    Mengenkapsulasi operasi database tiket termasuk batch insert dan update massal.
-    """
-
     model = Ticket
     get_query = f"""
         SELECT {TICKET_COLUMNS}

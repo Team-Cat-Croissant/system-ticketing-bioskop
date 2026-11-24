@@ -3,7 +3,6 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from cinema_ticketing.core.enums import BookingStatus
 from cinema_ticketing.core.exceptions import ValidationError
 from cinema_ticketing.gui.components.table import DataTable
 from cinema_ticketing.modules.bookings.models import Booking
@@ -280,26 +279,30 @@ class PaymentDialog(tk.Toplevel):
         if self.page.app.tasks.busy:
             return
         self._invalidate_booking()
+        input_id = self.booking_id.get().strip()
         try:
-            booking_id = parse_booking_id(self.booking_id.get())
+            booking_id = parse_booking_id(input_id)
         except ValidationError as exc:
             self.page.app.show_error(exc)
             return
 
-        def show(booking):
-            self.booking = booking
+        def show(preview: tuple[Booking, str | None]) -> None:
+            booking, reason = preview
+            if self.booking_id.get().strip() != input_id:
+                return
             self.amount.set(str(booking.total_amount))
             self.booking_summary.set(
                 f"{booking.booking_code} • Customer #{booking.customer_id} "
                 f"• {booking.status.value}\n"
                 f"Batas bayar: {booking.expires_at.isoformat(sep=' ', timespec='seconds')}"
             )
-            if booking.status == BookingStatus.PENDING:
+            if reason is None:
+                self.booking = booking
                 self.submit_button.state(["!disabled"])
             else:
-                self.result.set(f"Booking {booking.status.value} tidak dapat dibayar.")
+                self.result.set(reason)
 
-        self.page.app.tasks.submit(lambda: self.page.bookings.get(booking_id), show)
+        self.page.app.tasks.submit(lambda: self.page.bookings.payment_preview(booking_id), show)
 
     def process(self) -> None:
         if self.page.app.tasks.busy:
