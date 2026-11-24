@@ -5,12 +5,15 @@ from dataclasses import dataclass
 from tkinter import ttk
 from typing import Any
 
+from cinema_ticketing.core.access import Permission
+
 
 @dataclass(frozen=True)
 class PageSpec:
     key: str
     title: str
     factory: Callable[[ttk.Frame, Any], ttk.Frame]
+    permission: Permission
 
 
 class Navigation(ttk.Frame):
@@ -37,10 +40,11 @@ class Navigation(ttk.Frame):
         self._buttons[spec.key] = button
 
     def show(self, key: str) -> None:
-        if self.app.tasks.busy:
+        spec = self._specs.get(key)
+        if self.app.tasks.busy or spec is None or not self.app.can(spec.permission):
             return
         if key not in self._pages:
-            self._pages[key] = self._specs[key].factory(self.container, self.app)
+            self._pages[key] = spec.factory(self.container, self.app)
             self._pages[key].grid(row=0, column=0, sticky="nsew")
         for page_key, button in self._buttons.items():
             button.configure(style="Selected.Nav.TButton" if page_key == key else "Nav.TButton")

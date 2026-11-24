@@ -1,9 +1,11 @@
 """Halaman simulasi pembayaran dan riwayat percobaan pembayaran."""
 
 import tkinter as tk
+from collections.abc import Callable
 from tkinter import messagebox, ttk
 
 from cinema_ticketing.core.exceptions import ValidationError
+from cinema_ticketing.gui import customer_label, format_wib
 from cinema_ticketing.gui.components.table import DataTable
 from cinema_ticketing.modules.bookings.models import Booking
 from cinema_ticketing.modules.bookings.service import BookingService
@@ -26,8 +28,6 @@ class PaymentsPage(ttk.Frame):
         super().__init__(parent, padding=28)
         self.app = app
         self.service = PaymentService(app.database)
-        self.bookings = BookingService(app.database)
-        self._loaded = False
         self._booking_id: int | None = None
         self.offset = 0
         self.columnconfigure(0, weight=1)
@@ -99,8 +99,7 @@ class PaymentsPage(ttk.Frame):
         self._rows: dict[int, Payment] = {}
 
     def on_show(self) -> None:
-        if not self._loaded:
-            self.load()
+        self.load()
 
     def load(self, *, reset: bool = False, offset: int | None = None) -> None:
         if self.app.tasks.busy:
@@ -121,7 +120,6 @@ class PaymentsPage(ttk.Frame):
             return self.service.list(limit=PAGE_SIZE + 1, offset=target)
 
         def show(rows):
-            self._loaded = True
             self._booking_id = booking_id
             self.offset = target
             self._rows = {payment.id: payment for payment in rows[:PAGE_SIZE]}
@@ -167,12 +165,15 @@ class PaymentsPage(ttk.Frame):
 
     def new_payment(self) -> None:
         if not self.app.tasks.busy:
-            PaymentDialog(self, self._booking_id)
+            self._open_payment(self._booking_id)
 
     def retry(self) -> None:
         payment = self.selected()
         if payment is not None:
-            PaymentDialog(self, payment.booking_id)
+            self._open_payment(payment.booking_id)
+
+    def _open_payment(self, booking_id: int | None) -> None:
+        PaymentDialog(self, self.app, booking_id, on_close=lambda: self.load(reset=True))
 
     def show_detail(self) -> None:
         payment = self.selected()
@@ -194,14 +195,24 @@ class PaymentsPage(ttk.Frame):
 
 
 class PaymentDialog(tk.Toplevel):
-    def __init__(self, page: PaymentsPage, booking_id: int | None = None) -> None:
-        super().__init__(page)
-        self.page = page
+    def __init__(
+        self,
+        parent,
+        app,
+        booking_id: int | None = None,
+        *,
+        on_close: Callable[[], None],
+    ) -> None:
+        super().__init__(parent)
+        self.app = app
+        self.bookings = BookingService(app.database)
+        self.payments = PaymentService(app.database)
+        self.on_close = on_close
         self.booking: Booking | None = None
         self.title("Simulasi Pembayaran")
         self.geometry("650x620")
         self.minsize(620, 580)
-        self.transient(page.winfo_toplevel())
+        self.transient(parent.winfo_toplevel())
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.grab_set()
         body = ttk.Frame(self, padding=24)
@@ -214,10 +225,13 @@ class PaymentDialog(tk.Toplevel):
         self.booking_id = tk.StringVar(value=str(booking_id) if booking_id is not None else "")
         self.id_entry = ttk.Entry(body, textvariable=self.booking_id, width=18)
         self.id_entry.grid(row=1, column=1, sticky="ew")
-        self.id_entry.bind("<Return>", lambda _: self.load_booking())
-        ttk.Button(body, text="Muat booking", command=self.load_booking).grid(
-            row=1, column=2, padx=(8, 0)
-        )
+        if booking_id is None:
+            self.id_entry.bind("<Return>", lambda _: self.load_booking())
+            ttk.Button(body, text="Muat booking", command=self.load_booking).grid(
+                row=1, column=2, padx=(8, 0)
+            )
+        else:
+            self.id_entry.state(["readonly"])
         self.booking_summary = tk.StringVar(value="Muat booking untuk melihat nominal dan status.")
         ttk.Label(body, textvariable=self.booking_summary, wraplength=570).grid(
             row=2, columnspan=3, sticky="w", pady=16
@@ -276,14 +290,14 @@ class PaymentDialog(tk.Toplevel):
         self.submit_button.state(["disabled"])
 
     def load_booking(self) -> None:
-        if self.page.app.tasks.busy:
+        if self.app.tasks.busy:
             return
         self._invalidate_booking()
         input_id = self.booking_id.get().strip()
         try:
             booking_id = parse_booking_id(input_id)
         except ValidationError as exc:
-            self.page.app.show_error(exc)
+            self.app.show_error(exc)
             return
 
         def show(preview: tuple[Booking, str | None]) -> None:
@@ -292,9 +306,9 @@ class PaymentDialog(tk.Toplevel):
                 return
             self.amount.set(str(booking.total_amount))
             self.booking_summary.set(
-                f"{booking.booking_code} • Customer #{booking.customer_id} "
+                f"{booking.booking_code} • {customer_label(booking.customer_id)} "
                 f"• {booking.status.value}\n"
-                f"Batas bayar: {booking.expires_at.isoformat(sep=' ', timespec='seconds')}"
+                f"Batas bayar: {format_wib(booking.expires_at)}"
             )
             if reason is None:
                 self.booking = booking
@@ -302,14 +316,14 @@ class PaymentDialog(tk.Toplevel):
             else:
                 self.result.set(reason)
 
-        self.page.app.tasks.submit(lambda: self.page.bookings.payment_preview(booking_id), show)
+        self.app.tasks.submit(lambda: self.bookings.payment_preview(booking_id), show)
 
     def process(self) -> None:
-        if self.page.app.tasks.busy:
+        if self.app.tasks.busy:
             return
         booking = self.booking
         if booking is None:
-            self.page.app.show_error(ValidationError("Muat booking sebelum memproses pembayaran."))
+            self.app.show_error(ValidationError("Muat booking sebelum memproses pembayaran."))
             return
         method = self.method.get()
         reference = self.reference.get().strip() or None
@@ -323,15 +337,21 @@ class PaymentDialog(tk.Toplevel):
             return
 
         def show(result: PaymentResult):
+            ticket_ids = ", ".join(str(ticket.id) for ticket in result.tickets)
             self.booking = result.booking
             self.booking_summary.set(
                 f"{result.booking.booking_code} • Status booking: {result.booking.status.value}"
+                + (
+                    ""
+                    if result.is_successful
+                    else f"\nBatas bayar: {format_wib(result.booking.expires_at)}"
+                )
             )
             self.result.set(
                 f"Payment #{result.payment.id}: {result.payment.status.value}\n"
                 f"Referensi: {result.payment.provider_reference}\n"
                 + (
-                    f"Tiket diterbitkan: {len(result.tickets)}."
+                    f"Nomor tiket: {ticket_ids}."
                     if result.is_successful
                     else "Percobaan gagal tercatat. Pilih hasil Berhasil untuk mencoba lagi."
                 )
@@ -340,10 +360,9 @@ class PaymentDialog(tk.Toplevel):
             if result.is_successful:
                 self.submit_button.state(["disabled"])
                 self.booking = None
-            self.page.load(reset=True)
 
-        self.page.app.tasks.submit(
-            lambda: self.page.service.process_payment(
+        self.app.tasks.submit(
+            lambda: self.payments.process_payment(
                 booking.id,
                 booking.total_amount,
                 method,
@@ -354,5 +373,6 @@ class PaymentDialog(tk.Toplevel):
         )
 
     def close(self) -> None:
-        if not self.page.app.tasks.busy:
+        if not self.app.tasks.busy:
             self.destroy()
+            self.on_close()

@@ -33,9 +33,10 @@ class OccupancyReportRow:
     studio_name: str
     cinema_name: str
     starts_at: datetime
-    total_seats: int
+    total_seats: int | None
     sold_tickets: int
-    occupancy_ratio: Decimal
+    occupancy_ratio: Decimal | None
+    capacity_source: str
 
 
 @dataclass(frozen=True, kw_only=True)

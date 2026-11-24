@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from psycopg import Connection
 from psycopg.errors import UniqueViolation
 
+from cinema_ticketing.core.access import Permission
 from cinema_ticketing.core.exceptions import ConflictError, NotFoundError, ValidationError
 from cinema_ticketing.modules.cinemas.models import Cinema, Seat, Studio, StudioLayout
 from cinema_ticketing.modules.cinemas.repository import (
@@ -121,12 +122,13 @@ def require_active_studio(connection: Connection, studio_id: int) -> Studio:
 
 class CinemaService(ReadService[Cinema]):
     repository_type = CinemaRepository
+    read_permission = Permission.CATALOG_READ
 
     def create(self, name: str, address: str, city: str | None = None) -> Cinema:
         name = required_text(name, "Nama bioskop", max_length=120)
         address = required_text(address, "Alamat", max_length=500)
         city = normalize_city(city)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_WRITE) as connection:
             return self.repository_type(connection).create(name, address, city)
 
     def update(
@@ -142,7 +144,7 @@ class CinemaService(ReadService[Cinema]):
             address = required_text(address, "Alamat", max_length=500)
         if city is not None:
             city = required_text(city, "Kota", max_length=80)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_WRITE) as connection:
             repository = self.repository_type(connection)
             cinema = repository.get(cinema_id)
             if cinema is None:
@@ -158,7 +160,7 @@ class CinemaService(ReadService[Cinema]):
 
     def deactivate(self, cinema_id: int) -> None:
         """Nonaktifkan bioskop beserta seluruh studio dan kursinya dalam satu transaksi."""
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_WRITE) as connection:
             cinema_repository = CinemaRepository(connection)
             cinema = cinema_repository.lock(cinema_id)
             if cinema is None:
@@ -177,14 +179,14 @@ class CinemaService(ReadService[Cinema]):
         self, city: str | None = None, *, limit: int = 100, offset: int = 0
     ) -> list[Cinema]:
         city = normalize_city(city)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             return self.repository_type(connection).list_active(city, limit=limit, offset=offset)
 
     def list_filtered(
         self, city: str | None = None, *, active_only: bool, limit: int = 100, offset: int = 0
     ) -> list[Cinema]:
         city = normalize_city(city)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             return self.repository_type(connection).list_filtered(
                 city, active_only=active_only, limit=limit, offset=offset
             )
@@ -192,6 +194,7 @@ class CinemaService(ReadService[Cinema]):
 
 class StudioService(ReadService[Studio]):
     repository_type = StudioRepository
+    read_permission = Permission.CATALOG_READ
 
     @staticmethod
     def _require_active_cinema(connection: Connection, cinema_id: int) -> None:
@@ -205,7 +208,7 @@ class StudioService(ReadService[Studio]):
         studio_name = required_text(studio_name, "Nama studio", max_length=50)
         studio_type = normalize_studio_type(studio_type)
         try:
-            with self._database.transaction() as connection:
+            with self._database.transaction(Permission.CATALOG_WRITE) as connection:
                 self._require_active_cinema(connection, cinema_id)
                 return StudioRepository(connection).create(cinema_id, studio_name, studio_type)
         except UniqueViolation as exc:
@@ -224,7 +227,7 @@ class StudioService(ReadService[Studio]):
         if studio_type is not None:
             studio_type = normalize_studio_type(studio_type)
         try:
-            with self._database.transaction() as connection:
+            with self._database.transaction(Permission.CATALOG_WRITE) as connection:
                 repository = StudioRepository(connection)
                 studio = repository.get(studio_id)
                 if studio is None:
@@ -246,7 +249,7 @@ class StudioService(ReadService[Studio]):
 
     def deactivate(self, studio_id: int) -> None:
         """Nonaktifkan studio beserta seluruh kursinya dalam satu transaksi."""
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_WRITE) as connection:
             repository = StudioRepository(connection)
             studio = repository.get(studio_id)
             if studio is None:
@@ -262,21 +265,22 @@ class StudioService(ReadService[Studio]):
             repository.deactivate(studio_id)
 
     def list_by_cinema(self, cinema_id: int, active_only: bool = True) -> list[Studio]:
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             return StudioRepository(connection).list_by_cinema(cinema_id, active_only=active_only)
 
 
 class SeatService(ReadService[Seat]):
     repository_type = SeatRepository
+    read_permission = Permission.CATALOG_READ
 
     def list_by_studio(self, studio_id: int, active_only: bool = True) -> list[Seat]:
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             if StudioRepository(connection).get(studio_id) is None:
                 raise NotFoundError(f"Studio dengan ID {studio_id} tidak ditemukan.")
             return self.repository_type(connection).list_by_studio(studio_id, active_only)
 
     def deactivate_seat(self, seat_id: int) -> None:
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_WRITE) as connection:
             repository = self.repository_type(connection)
             seat = repository.get(seat_id)
             if seat is None:
@@ -300,7 +304,7 @@ class SeatService(ReadService[Seat]):
         validate_seat_number(seat_number)
         seat_class = normalize_seat_class(seat_class)
         try:
-            with self._database.transaction() as connection:
+            with self._database.transaction(Permission.CATALOG_WRITE) as connection:
                 require_active_studio(connection, studio_id)
                 return SeatRepository(connection).create(
                     studio_id, seat_row, seat_number, seat_class
@@ -330,7 +334,7 @@ class SeatService(ReadService[Seat]):
             for number in range(1, seats_per_row + 1)
         ]
         try:
-            with self._database.transaction() as connection:
+            with self._database.transaction(Permission.CATALOG_WRITE) as connection:
                 require_active_studio(connection, studio_id)
                 return SeatRepository(connection).batch_create(studio_id, plan)
         except UniqueViolation as exc:
@@ -339,7 +343,7 @@ class SeatService(ReadService[Seat]):
             raise
 
     def get_layout(self, studio_id: int) -> StudioLayout:
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             studio = require_active_studio(connection, studio_id)
             seats = SeatRepository(connection).list_by_studio(studio_id, active_only=True)
         return build_studio_layout(studio, seats)

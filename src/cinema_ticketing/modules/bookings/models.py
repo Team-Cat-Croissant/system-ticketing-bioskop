@@ -13,7 +13,7 @@ class Booking(Record):
     """Data reservasi tiket."""
 
     booking_id: int
-    customer_id: int
+    customer_id: int | None
     booking_code: str
     status: BookingStatus
     total_amount: Decimal

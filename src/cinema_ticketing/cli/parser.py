@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from cinema_ticketing.cli import commands
 from cinema_ticketing.cli.commands import CommandHandler
+from cinema_ticketing.core.access import StaffRole
 from cinema_ticketing.core.exceptions import ValidationError
 from cinema_ticketing.modules.bookings.validators import (
     DEFAULT_EXPIRATION_MINUTES,
@@ -322,7 +323,9 @@ def _add_ticket_id(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_booking_create_fields(parser: argparse.ArgumentParser) -> None:
-    _add_customer_id(parser)
+    customer = parser.add_mutually_exclusive_group(required=True)
+    customer.add_argument("--customer-id", type=_customer_id, help="ID pelanggan terdaftar")
+    customer.add_argument("--walk-in", action="store_true", help="Penjualan untuk pelanggan umum")
     _add_showtime_id(parser)
     parser.add_argument(
         "--seat-ids",
@@ -750,6 +753,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="Gunakan MODUL AKSI --help untuk melihat argumen.",
     )
     parser.add_argument("--check-db", action="store_true", help="Periksa koneksi PostgreSQL")
+    parser.add_argument("--staff", metavar="USERNAME", help="Username akun staf")
     modules = parser.add_subparsers(dest="command", title="modul")
 
     customer = modules.add_parser("customer", help="Kelola pelanggan")
@@ -763,6 +767,13 @@ def build_parser() -> argparse.ArgumentParser:
     ticket = modules.add_parser("ticket", help="Lihat tiket berdasarkan booking atau jadwal")
     payment = modules.add_parser("payment", help="Proses dan riwayat pembayaran simulasi")
     report = modules.add_parser("report", help="Laporan pendapatan, tiket, okupansi, payment")
+    staff = modules.add_parser("staff", help="Kelola akun staf sebagai pemilik database")
+    staff_actions = staff.add_subparsers(dest="action", required=True)
+    create_staff = staff_actions.add_parser("create", help="Buat akun staf")
+    create_staff.add_argument("--username", required=True)
+    create_staff.add_argument("--role", type=StaffRole, choices=list(StaffRole), required=True)
+    deactivate_staff = staff_actions.add_parser("deactivate", help="Nonaktifkan akun staf")
+    deactivate_staff.add_argument("--username", required=True)
 
     _register_actions(customer, CUSTOMER_ACTIONS)
     _register_actions(profile, PROFILE_ACTIONS)

@@ -93,7 +93,33 @@ uv run cinema-ticketing --check-db
 Jika koneksi berhasil, CLI menampilkan `Koneksi PostgreSQL berhasil.`.
 [Daftar migration](sql/README.md)
 
-## 4. Isi data contoh (opsional)
+## 4. Buat akun staf
+
+Setelah migration `0007` diterapkan, atur `STAFF_ADMIN_DATABASE_URL` di terminal
+operator ke URL akun PostgreSQL pemilik tabel staf di database yang sama. Buat akun
+yang diperlukan. CLI akan meminta password 12–256 karakter secara interaktif.
+
+```bash
+uv run cinema-ticketing staff create --username kasir --role cashier
+uv run cinema-ticketing staff create --username operasional --role operations_admin
+uv run cinema-ticketing staff create --username manajer --role manager
+```
+
+Gunakan `staff deactivate --username USERNAME` untuk menonaktifkan akun dan mencabut
+sesinya. Hapus variabel `STAFF_ADMIN_DATABASE_URL` dari terminal setelah selesai.
+
+| Peran | Akses |
+| --- | --- |
+| Petugas / Kasir | Cari, tambah, dan edit pelanggan atau profil. Lihat katalog, buat atau batalkan reservasi, proses pembayaran, dan lihat tiket. |
+| Admin Operasional | Kelola bioskop, studio, kursi, film, dan jadwal. Lihat booking, proses reservasi kedaluwarsa, dan kelola status atau penghapusan pelanggan. |
+| Manajer | Baca laporan agregat. |
+
+GUI dan CLI memeriksa izin di service. PostgreSQL mencatat identitas staf pada aksi
+booking, pembayaran, penerbitan tiket, dan perubahan jadwal. Setup desktop ini memakai
+koneksi database langsung pada komputer tepercaya. Untuk perangkat staf yang tidak
+tepercaya, tempatkan service dan kredensial PostgreSQL di backend yang dikendalikan operator.
+
+## 5. Isi data contoh (opsional)
 
 ```bash
 uv run python -c "
@@ -106,13 +132,18 @@ with Database(Settings.from_env()).transaction() as connection:
 "
 ```
 
-## 5. Jalankan aplikasi
+## 6. Jalankan aplikasi
 
-Gunakan GUI pada desktop dengan dukungan Tkinter.
+Gunakan GUI pada desktop dengan dukungan Tkinter, lalu masuk memakai akun staf.
 
 ```bash
 uv run cinema-ticketing-gui
 ```
+
+Kasir membuka **Jual Tiket**, memilih film, jadwal, dan kursi, lalu memeriksa
+ringkasan. **Pelanggan umum** bisa langsung memesan. Untuk mencatat transaksi di
+riwayat pelanggan terdaftar, pilih opsi pelanggan terdaftar dan masukkan emailnya.
+Pilih **Bayar sekarang** atau **Simpan reservasi** untuk membayar nanti.
 
 Jika Tkinter bermasalah di Linux, coba `uv sync --python /usr/bin/python3` dengan Python
 sistem yang sudah mendukung Tkinter.
@@ -120,30 +151,35 @@ sistem yang sudah mendukung Tkinter.
 ## Penggunaan CLI
 
 Jalankan dari folder proyek. Untuk mengikuti contoh reservasi, isi data contoh pada
-langkah 4. CLI menampilkan hasil dalam format JSON.
+langkah 5. CLI meminta username dan password untuk setiap operasi data. Tambahkan
+`--staff USERNAME` sebelum nama modul untuk mengisi username dari command. Hasil operasi
+ditampilkan dalam format JSON.
 
 ```bash
 uv run cinema-ticketing --help
 uv run cinema-ticketing booking create --help
 ```
 
-### Pilih pelanggan, jadwal, dan kursi
+### Pilih jadwal dan kursi
+
+Gunakan akun kasir untuk contoh reservasi dan pembayaran berikut.
 
 ```bash
-uv run cinema-ticketing customer list --limit 5
 uv run cinema-ticketing showtime list --limit 5
 uv run cinema-ticketing showtime availability --showtime-id SHOWTIME_ID
 ```
 
-Ganti `CUSTOMER_ID` dengan `customer_id` pelanggan aktif, `SHOWTIME_ID` dengan
-`showtime_id` jadwal mendatang, dan `SEAT_ID` dengan `seat_id` kursi yang memiliki
-`is_reserved: false`.
+Ganti `SHOWTIME_ID` dengan ID jadwal mendatang dan `SEAT_ID` dengan ID kursi yang
+memiliki `is_reserved: false`.
 
 ### Buat reservasi dan simulasikan pembayaran
 
 ```bash
-uv run cinema-ticketing booking create --customer-id CUSTOMER_ID --showtime-id SHOWTIME_ID --seat-ids SEAT_ID
+uv run cinema-ticketing booking create --walk-in --showtime-id SHOWTIME_ID --seat-ids SEAT_ID
 ```
+
+Untuk pelanggan terdaftar, cari ID lewat `uv run cinema-ticketing customer list --limit 5`
+dan ganti `--walk-in` dengan `--customer-id CUSTOMER_ID`.
 
 Ambil `booking_id` dan `total_amount` dari objek `booking` pada hasil reservasi.
 Gunakan keduanya untuk mengganti `BOOKING_ID` dan `TOTAL_AMOUNT`.
@@ -164,7 +200,8 @@ waktu tayang berakhir.
 
 ### Lihat laporan
 
-Ganti `FROM_ISO` dan `TO_ISO` dengan waktu berformat `YYYY-MM-DDT00:00:00+07:00` untuk WIB.
+Gunakan akun manajer. Ganti `FROM_ISO` dan `TO_ISO` dengan waktu berformat
+`YYYY-MM-DDT00:00:00+07:00` untuk WIB.
 Untuk melihat pembayaran hari ini, gunakan awal hari ini dan awal hari besok.
 
 ```bash
@@ -173,3 +210,8 @@ uv run cinema-ticketing report revenue --from FROM_ISO --to TO_ISO
 
 Laporan lain tersedia lewat `report tickets`, `report occupancy`, dan `report payment-success`
 dengan argumen waktu yang sama.
+
+Okupansi historis memakai kapasitas saat jadwal mulai. Jadwal mendatang memakai
+kapasitas saat ini. Untuk jadwal sebelum pencatatan dimulai, jumlah tiket terjual
+tetap tampil dan kapasitas ditandai **Tidak diketahui**. Di CLI, kapasitas dan
+rasio tampil sebagai `null` untuk jadwal tersebut.

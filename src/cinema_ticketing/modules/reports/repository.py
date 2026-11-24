@@ -78,7 +78,7 @@ class ReportRepository:
         )
 
     def occupancy_by_showtime(self, start: datetime, end: datetime) -> list[OccupancyReportRow]:
-        """Okupansi tiket ISSUED dibanding kursi aktif studio per jadwal."""
+        """Gunakan kapasitas saat jadwal dimulai, atau kapasitas terkini untuk jadwal mendatang."""
         return self._fetch_all(
             OccupancyReportRow,
             """
@@ -87,35 +87,32 @@ class ReportRepository:
                    st.studio_name,
                    c.name AS cinema_name,
                    s.starts_at,
-                   COALESCE(seat_counts.total_seats, 0) AS total_seats,
-                   COALESCE(ticket_counts.sold_tickets, 0) AS sold_tickets,
+                   capacity.total_seats,
+                   sales.sold_tickets,
                    CASE
-                       WHEN COALESCE(seat_counts.total_seats, 0) = 0 THEN 0
-                       ELSE LEAST(
-                           ROUND(
-                               COALESCE(ticket_counts.sold_tickets, 0)::numeric
-                               / seat_counts.total_seats,
-                               4
-                           ),
-                           1
-                       )
-                   END AS occupancy_ratio
+                       WHEN capacity.total_seats > 0 AND sales.sold_tickets <= capacity.total_seats
+                       THEN ROUND(sales.sold_tickets::numeric / capacity.total_seats, 4)
+                   END AS occupancy_ratio,
+                   CASE
+                       WHEN capacity.total_seats IS NULL THEN 'unknown'
+                       WHEN s.starts_at > statement_timestamp() THEN 'current'
+                       ELSE 'historical'
+                   END AS capacity_source
             FROM showtimes AS s
             JOIN movies AS m ON m.movie_id = s.movie_id
             JOIN studios AS st ON st.studio_id = s.studio_id
             JOIN cinemas AS c ON c.cinema_id = st.cinema_id
-            LEFT JOIN (
-                SELECT studio_id, COUNT(*) AS total_seats
-                FROM seats
-                WHERE is_active
-                GROUP BY studio_id
-            ) AS seat_counts ON seat_counts.studio_id = s.studio_id
-            LEFT JOIN (
-                SELECT showtime_id, COUNT(*) AS sold_tickets
-                FROM tickets
-                WHERE status = 'ISSUED'
-                GROUP BY showtime_id
-            ) AS ticket_counts ON ticket_counts.showtime_id = s.showtime_id
+            CROSS JOIN LATERAL (
+                SELECT SUM(seat_delta)::bigint AS total_seats
+                FROM studio_capacity_changes h
+                WHERE h.studio_id = s.studio_id
+                  AND h.changed_at <= LEAST(s.starts_at, statement_timestamp())
+            ) AS capacity
+            CROSS JOIN LATERAL (
+                SELECT COUNT(*) AS sold_tickets
+                FROM tickets t
+                WHERE t.showtime_id = s.showtime_id AND t.status = 'ISSUED'
+            ) AS sales
             WHERE s.starts_at >= %s
               AND s.starts_at < %s
               AND s.status <> 'CANCELLED'

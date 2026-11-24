@@ -51,11 +51,12 @@ REPORTS = {
             ("cinema", "Bioskop", 180),
             ("studio", "Studio", 120),
             ("starts", "Mulai (WIB)", 170),
-            ("seats", "Kursi aktif", 110),
+            ("seats", "Kapasitas", 100),
             ("sold", "Tiket terjual", 120),
             ("ratio", "Okupansi", 100),
+            ("capacity_source", "Data kapasitas", 155),
         ],
-        "Tiket ISSUED dibanding kursi aktif studio, berdasarkan tanggal jadwal tayang.",
+        "Kapasitas dihitung saat penayangan dimulai. Jadwal mendatang memakai kapasitas saat ini.",
     ),
     "payment_success": ReportSpec(
         "Keberhasilan pembayaran",
@@ -98,6 +99,11 @@ def render_report(key: str, data) -> tuple[list[tuple], str]:
         rows = [(row.movie_id, row.title, row.paid_tickets, f"{row.revenue:,.2f}") for row in data]
         summary = f"Tiket terjual: {sum(row.paid_tickets for row in data)}"
     elif key == "occupancy":
+        sources = {
+            "historical": "Saat mulai tayang",
+            "current": "Saat ini",
+            "unknown": "Tidak diketahui",
+        }
         rows = [
             (
                 row.showtime_id,
@@ -105,9 +111,10 @@ def render_report(key: str, data) -> tuple[list[tuple], str]:
                 row.cinema_name,
                 row.studio_name,
                 row.starts_at.astimezone(WIB).strftime("%d-%m-%Y %H:%M"),
-                row.total_seats,
+                row.total_seats if row.total_seats is not None else "—",
                 row.sold_tickets,
-                f"{row.occupancy_ratio:.2%}",
+                f"{row.occupancy_ratio:.2%}" if row.occupancy_ratio is not None else "—",
+                sources[row.capacity_source],
             )
             for row in data
         ]

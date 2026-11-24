@@ -6,8 +6,10 @@ from decimal import Decimal
 from psycopg import Connection
 from psycopg.errors import CheckViolation, ForeignKeyViolation, UniqueViolation
 
+from cinema_ticketing.core.access import Permission
 from cinema_ticketing.core.enums import BookingStatus, ShowtimeStatus, TicketStatus
 from cinema_ticketing.core.exceptions import ConflictError, NotFoundError, ValidationError
+from cinema_ticketing.database.connection import record_staff_action, require_permission
 from cinema_ticketing.modules.bookings.models import Booking, BookingWithTickets, Ticket
 from cinema_ticketing.modules.bookings.repository import BookingRepository, TicketRepository
 from cinema_ticketing.modules.bookings.validators import (
@@ -20,6 +22,7 @@ from cinema_ticketing.modules.bookings.validators import (
 from cinema_ticketing.modules.cinemas.repository import SeatRepository
 from cinema_ticketing.modules.cinemas.service import require_active_studio
 from cinema_ticketing.modules.customers.repository import CustomerRepository
+from cinema_ticketing.modules.customers.validators import validate_id
 from cinema_ticketing.modules.movies.models import Showtime
 from cinema_ticketing.modules.movies.repository import ShowtimeRepository
 from cinema_ticketing.shared.limits import MAX_MONEY_AMOUNT
@@ -30,15 +33,16 @@ class TicketService(ReadService[Ticket]):
     """Service untuk membaca data tiket bioskop (subclass dari ReadService[Ticket])."""
 
     repository_type = TicketRepository
+    read_permission = Permission.BOOKING_READ
 
     def list_by_booking(self, booking_id: int) -> list[Ticket]:
         """Mengambil seluruh tiket yang terkait dengan suatu pemesanan."""
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.BOOKING_READ) as connection:
             return self.repository_type(connection).list_by_booking(booking_id)
 
     def list_by_showtime(self, showtime_id: int) -> list[Ticket]:
         """Mengambil seluruh tiket yang terdaftar pada suatu jadwal penayangan film."""
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.BOOKING_READ) as connection:
             return self.repository_type(connection).list_by_showtime(showtime_id)
 
 
@@ -46,20 +50,24 @@ class BookingService(ReadService[Booking]):
     """Aturan siklus hidup pemesanan dan tiket."""
 
     repository_type = BookingRepository
+    read_permission = Permission.BOOKING_READ
     ticket_repository_type = TicketRepository
 
     def create_reservation(
         self,
-        customer_id: int,
+        customer_id: int | None,
         showtime_id: int,
         seat_ids: list[int],
         *,
         expires_in_minutes: int = DEFAULT_EXPIRATION_MINUTES,
         booking_code: str | None = None,
+        expected_total: Decimal | None = None,
     ) -> BookingWithTickets:
         """Buat booking PENDING dan tiket RESERVED dalam satu transaksi."""
         valid_seats = validate_seat_selection(seat_ids)
         valid_minutes = validate_expiration_minutes(expires_in_minutes)
+        if customer_id is not None:
+            validate_id(customer_id)
         code = (
             validate_booking_code(booking_code)
             if booking_code is not None
@@ -67,18 +75,18 @@ class BookingService(ReadService[Booking]):
         )
 
         try:
-            with self._database.transaction() as connection:
-                customer_repo = CustomerRepository(connection)
+            with self._database.transaction(Permission.BOOKING_WRITE) as connection:
                 showtime_repo = ShowtimeRepository(connection)
                 seat_repo = SeatRepository(connection)
                 booking_repo = self.repository_type(connection)
                 ticket_repo = self.ticket_repository_type(connection)
 
-                customer = customer_repo.get(customer_id)
-                if customer is None:
-                    raise NotFoundError(f"Pelanggan dengan ID {customer_id} tidak ditemukan.")
-                if not customer.is_active:
-                    raise ConflictError(f"Pelanggan dengan ID {customer_id} sedang nonaktif.")
+                if customer_id is not None:
+                    customer = CustomerRepository(connection).get_for_share(customer_id)
+                    if customer is None:
+                        raise NotFoundError(f"Pelanggan dengan ID {customer_id} tidak ditemukan.")
+                    if not customer.is_active:
+                        raise ConflictError(f"Pelanggan dengan ID {customer_id} sedang nonaktif.")
 
                 showtime = showtime_repo.get(showtime_id)
                 if showtime is None:
@@ -96,6 +104,8 @@ class BookingService(ReadService[Booking]):
                     raise ValidationError("Reservasi Rp0 tidak didukung. Pilih jadwal berbayar.")
                 if total_amount > MAX_MONEY_AMOUNT:
                     raise ValidationError("Total booking melebihi batas nominal yang didukung.")
+                if expected_total is not None and total_amount != expected_total:
+                    raise ConflictError("Harga berubah. Muat ulang jadwal dan pilih kursi kembali.")
 
                 seats = seat_repo.get_many(valid_seats, shared=True)
                 seat_map = {s.seat_id: s for s in seats}
@@ -142,6 +152,7 @@ class BookingService(ReadService[Booking]):
                     seat_prices=seat_prices,
                     status=TicketStatus.RESERVED,
                 )
+                record_staff_action(connection, "booking.create", booking.id)
 
                 return BookingWithTickets(booking=booking, tickets=tickets)
 
@@ -162,7 +173,7 @@ class BookingService(ReadService[Booking]):
 
     def get_detail(self, booking_id: int) -> BookingWithTickets:
         """Mengambil data booking beserta daftar tiketnya."""
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.BOOKING_READ) as connection:
             booking = self.repository_type(connection).get(booking_id)
             if booking is None:
                 raise NotFoundError(f"Booking dengan ID {booking_id} tidak ditemukan.")
@@ -172,7 +183,7 @@ class BookingService(ReadService[Booking]):
     def get_by_code(self, booking_code: str) -> BookingWithTickets:
         """Mencari booking berdasarkan kode unik."""
         code = validate_booking_code(booking_code)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.BOOKING_READ) as connection:
             booking = self.repository_type(connection).get_by_code(code)
             if booking is None:
                 raise NotFoundError(f"Booking dengan kode '{code}' tidak ditemukan.")
@@ -183,7 +194,7 @@ class BookingService(ReadService[Booking]):
         self, customer_id: int, *, limit: int = 100, offset: int = 0
     ) -> list[Booking]:
         """Mengambil riwayat booking milik seorang pelanggan."""
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.BOOKING_READ) as connection:
             return self.repository_type(connection).list_by_customer(
                 customer_id, limit=limit, offset=offset
             )
@@ -193,14 +204,14 @@ class BookingService(ReadService[Booking]):
     ) -> list[Booking]:
         """Mengambil daftar pemesanan berdasarkan status (PENDING, PAID, CANCELLED, EXPIRED)."""
         valid_status = BookingStatus(status)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.BOOKING_READ) as connection:
             return self.repository_type(connection).list_by_status(
                 valid_status, limit=limit, offset=offset
             )
 
     def cancel_reservation(self, booking_id: int) -> BookingWithTickets:
         """Membatalkan reservasi booking (PENDING) dan membebaskan kursi tiket."""
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.BOOKING_WRITE) as connection:
             booking_repo = self.repository_type(connection)
             ticket_repo = self.ticket_repository_type(connection)
 
@@ -224,6 +235,7 @@ class BookingService(ReadService[Booking]):
 
             ticket_repo.update_status_by_booking(booking_id, TicketStatus.CANCELLED)
             tickets = ticket_repo.list_by_booking(booking_id)
+            record_staff_action(connection, "booking.cancel", booking_id)
             return BookingWithTickets(booking=updated_booking, tickets=tickets)
 
     def expire_booking(
@@ -231,7 +243,7 @@ class BookingService(ReadService[Booking]):
     ) -> BookingWithTickets:
         """Mengakhiri masa berlaku reservasi yang telah melewati batas waktu expires_at."""
         now = reference_time or datetime.now(UTC)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.BOOKING_EXPIRE) as connection:
             booking_repo = self.repository_type(connection)
             ticket_repo = self.ticket_repository_type(connection)
 
@@ -258,28 +270,32 @@ class BookingService(ReadService[Booking]):
 
             ticket_repo.update_status_by_booking(booking_id, TicketStatus.EXPIRED)
             tickets = ticket_repo.list_by_booking(booking_id)
+            record_staff_action(connection, "booking.expire", booking_id)
             return BookingWithTickets(booking=updated_booking, tickets=tickets)
 
     def expire_stale_bookings(
         self, *, reference_time: datetime | None = None, limit: int = 100
     ) -> int:
         """Akhiri hingga limit reservasi yang sudah kedaluwarsa."""
-        with self._database.transaction() as connection:
-            return self.repository_type(connection).expire_pending(
+        with self._database.transaction(Permission.BOOKING_EXPIRE) as connection:
+            total = self.repository_type(connection).expire_pending(
                 reference_time or datetime.now(UTC), limit=limit
             )
+            if total:
+                record_staff_action(connection, "booking.expire_batch")
+            return total
 
     def validate_payable(
         self, booking_id: int, *, reference_time: datetime | None = None
     ) -> Booking:
         """Periksa jadwal, status booking, dan batas waktu reservasi."""
-        with self._database.transaction() as connection:
-            return self.require_payable(connection, booking_id, reference_time=reference_time)
+        with self._database.transaction(Permission.PAYMENT) as connection:
+            return self._require_payable(connection, booking_id, reference_time=reference_time)
 
     def payment_preview(self, booking_id: int) -> tuple[Booking, str | None]:
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.PAYMENT) as connection:
             try:
-                return self.require_payable(connection, booking_id), None
+                return self._require_payable(connection, booking_id), None
             except ConflictError as exc:
                 booking = self.repository_type(connection).get(booking_id)
                 if booking is None:
@@ -332,6 +348,13 @@ class BookingService(ReadService[Booking]):
     def require_payable(
         cls, connection: Connection, booking_id: int, *, reference_time: datetime | None = None
     ) -> Booking:
+        require_permission(connection, Permission.PAYMENT)
+        return cls._require_payable(connection, booking_id, reference_time=reference_time)
+
+    @classmethod
+    def _require_payable(
+        cls, connection: Connection, booking_id: int, *, reference_time: datetime | None = None
+    ) -> Booking:
         booking, showtime = cls._lock_for_payment(connection, booking_id)
         cls._check_payable(booking, showtime, reference_time or datetime.now(UTC))
         return booking
@@ -357,6 +380,7 @@ class BookingService(ReadService[Booking]):
 
         ticket_repo.update_status_by_booking(booking_id, TicketStatus.ISSUED, issued_at=paid_at)
         tickets = ticket_repo.list_by_booking(booking_id)
+        record_staff_action(connection, "ticket.issue", booking_id)
         return BookingWithTickets(booking=updated_booking, tickets=tickets)
 
     @classmethod
@@ -364,6 +388,13 @@ class BookingService(ReadService[Booking]):
         cls, connection: Connection, booking_id: int, *, paid_at: datetime | None = None
     ) -> BookingWithTickets:
         """Konfirmasi booking dengan pembayaran sukses yang sudah tercatat."""
+        require_permission(connection, Permission.PAYMENT)
+        return cls._mark_paid(connection, booking_id, paid_at=paid_at)
+
+    @classmethod
+    def _mark_paid(
+        cls, connection: Connection, booking_id: int, *, paid_at: datetime | None = None
+    ) -> BookingWithTickets:
         existing = cls.repository_type(connection).get(booking_id)
         if existing is not None and existing.status == BookingStatus.PAID:
             tickets = cls.ticket_repository_type(connection).list_by_booking(booking_id)
@@ -382,15 +413,20 @@ class BookingService(ReadService[Booking]):
         return cls._issue_paid_booking(connection, booking, paid_at=payment_at)
 
     @staticmethod
-    def validate_recorded_payment_time(booking: Booking, paid_at: datetime) -> None:
-        if paid_at.utcoffset() is None or not booking.created_at <= paid_at <= datetime.now(UTC):
+    def validate_recorded_payment_time(
+        booking: Booking, paid_at: datetime, *, reference_time: datetime | None = None
+    ) -> None:
+        now = reference_time if reference_time is not None else datetime.now(UTC)
+        if paid_at.utcoffset() is None or not booking.created_at <= paid_at <= now:
             raise ValidationError(
                 "Waktu pembayaran harus antara waktu booking dibuat dan sekarang."
             )
+        if paid_at >= booking.expires_at:
+            raise ValidationError("Waktu pembayaran harus sebelum batas kedaluwarsa reservasi.")
 
     def confirm_payment(
         self, booking_id: int, *, paid_at: datetime | None = None
     ) -> BookingWithTickets:
         """Konfirmasi pembayaran yang sudah tercatat dalam transaksi tersendiri."""
-        with self._database.transaction() as connection:
-            return self.mark_paid(connection, booking_id, paid_at=paid_at)
+        with self._database.transaction(Permission.PAYMENT) as connection:
+            return self._mark_paid(connection, booking_id, paid_at=paid_at)

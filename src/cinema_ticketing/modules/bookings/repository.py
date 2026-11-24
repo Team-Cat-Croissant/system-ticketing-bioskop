@@ -82,7 +82,7 @@ class BookingRepository(SQLRepository[Booking]):
 
     def create(
         self,
-        customer_id: int,
+        customer_id: int | None,
         booking_code: str,
         total_amount: Decimal,
         expires_at: datetime,
@@ -168,6 +168,27 @@ class BookingRepository(SQLRepository[Booking]):
             """,
             (booking_id,),
         )
+
+    def cancel_pending_by_showtime(self, showtime_ids: list[int]) -> list[int]:
+        """Batalkan reservasi dan tiket yang masih menahan kursi pada jadwal ini."""
+        rows = self._connection.execute(
+            """
+            WITH cancelled AS (
+                UPDATE bookings b SET status = 'CANCELLED', updated_at = NOW()
+                WHERE b.status = 'PENDING' AND EXISTS (
+                    SELECT 1 FROM tickets t
+                    WHERE t.booking_id = b.booking_id AND t.showtime_id = ANY(%s)
+                )
+                RETURNING b.booking_id
+            ), released AS (
+                UPDATE tickets t SET status = 'CANCELLED', updated_at = NOW()
+                FROM cancelled c WHERE t.booking_id = c.booking_id AND t.status = 'RESERVED'
+            )
+            SELECT booking_id FROM cancelled
+            """,
+            (showtime_ids,),
+        )
+        return [booking_id for (booking_id,) in rows]
 
     def expire_pending(
         self,

@@ -5,6 +5,7 @@ import secrets
 from datetime import UTC, datetime
 
 from cinema_ticketing.core.exceptions import ValidationError
+from cinema_ticketing.shared.limits import MAX_BIGINT
 
 MAX_BOOKING_CODE_LENGTH = 24
 BOOKING_CODE_PATTERN = re.compile(rf"^[A-Z0-9_-]{{4,{MAX_BOOKING_CODE_LENGTH}}}$")
@@ -45,8 +46,8 @@ def validate_seat_selection(
         raise ValidationError("Daftar kursi yang dipesan tidak boleh kosong.")
 
     for seat_id in seats_list:
-        if not isinstance(seat_id, int) or isinstance(seat_id, bool) or seat_id <= 0:
-            raise ValidationError("ID kursi harus bilangan bulat positif.")
+        if type(seat_id) is not int or not 1 <= seat_id <= MAX_BIGINT:
+            raise ValidationError("ID kursi harus bilangan bulat positif dalam rentang BIGINT.")
 
     if len(seats_list) != len(set(seats_list)):
         raise ValidationError("Daftar kursi memuat kursi duplikat dalam satu pemesanan.")

@@ -179,6 +179,9 @@ class CinemasPage(ttk.Frame):
         ttk.Button(seat_actions, text="+ Kursi Satuan", command=self.create_seat).pack(
             side="left", padx=(0, 8)
         )
+        ttk.Button(seat_actions, text="Nonaktifkan Kursi", command=self.deactivate_seat).pack(
+            side="left", padx=(0, 8)
+        )
         ttk.Button(seat_actions, text="Muat Denah", command=self.on_studio_selected).pack(
             side="left", padx=(0, 8)
         )
@@ -397,6 +400,23 @@ class CinemasPage(ttk.Frame):
             return
         if not self.app.tasks.busy:
             SeatEditor(self, studio)
+
+    def deactivate_seat(self) -> None:
+        if self.app.tasks.busy:
+            return
+        selected = self.seat_map.selected_seats()
+        if len(selected) != 1:
+            messagebox.showinfo("Pilih kursi", "Pilih satu kursi pada denah.", parent=self)
+            return
+        seat = selected[0]
+        if messagebox.askyesno(
+            "Nonaktifkan kursi",
+            f"Nonaktifkan kursi {seat.seat_row}{seat.seat_number}?",
+            parent=self,
+        ):
+            self.app.tasks.submit(
+                lambda: self.seats.deactivate_seat(seat.id), lambda _: self.on_studio_selected()
+            )
 
 
 class CinemaEditor(tk.Toplevel):

@@ -3,10 +3,14 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+from psycopg import Connection
 from psycopg.errors import ExclusionViolation, IntegrityError
 
+from cinema_ticketing.core.access import Permission
 from cinema_ticketing.core.enums import ShowtimeStatus
 from cinema_ticketing.core.exceptions import ConflictError, NotFoundError, ValidationError
+from cinema_ticketing.database.connection import record_staff_action, record_staff_actions
+from cinema_ticketing.modules.bookings.repository import BookingRepository
 from cinema_ticketing.modules.cinemas.service import require_active_studio
 from cinema_ticketing.modules.movies.models import (
     Movie,
@@ -28,6 +32,11 @@ from cinema_ticketing.shared.service import ReadService
 from cinema_ticketing.shared.validators import validate_limit, validate_offset
 
 
+def _cancel_pending_bookings(connection: Connection, showtime_ids: list[int]) -> None:
+    ids = BookingRepository(connection).cancel_pending_by_showtime(showtime_ids)
+    record_staff_actions(connection, "booking.cancel", ids)
+
+
 def group_seat_availability_by_rows(
     seats: list[SeatAvailability],
 ) -> dict[str, list[SeatAvailability]]:
@@ -42,6 +51,7 @@ def group_seat_availability_by_rows(
 
 class MovieService(ReadService[Movie]):
     repository_type = MovieRepository
+    read_permission = Permission.CATALOG_READ
 
     def create(
         self,
@@ -55,7 +65,7 @@ class MovieService(ReadService[Movie]):
         valid_genre = validate_genre(genre)
         valid_age_rating = validate_age_rating(age_rating)
 
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_WRITE) as connection:
             return self.repository_type(connection).create(
                 title=valid_title,
                 duration_minutes=valid_duration,
@@ -79,7 +89,7 @@ class MovieService(ReadService[Movie]):
         valid_genre = validate_genre(genre) if genre is not None else None
         valid_age_rating = validate_age_rating(age_rating) if age_rating is not None else None
 
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_WRITE) as connection:
             repo = self.repository_type(connection)
             existing = repo.get(movie_id)
             if existing is None:
@@ -97,7 +107,7 @@ class MovieService(ReadService[Movie]):
             return updated
 
     def deactivate(self, movie_id: int, *, cancel_upcoming_showtimes: bool = True) -> None:
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_WRITE) as connection:
             movie_repo = self.repository_type(connection)
             movie = movie_repo.lock(movie_id)
             if movie is None:
@@ -106,10 +116,14 @@ class MovieService(ReadService[Movie]):
             if cancel_upcoming_showtimes:
                 schedules = ShowtimeRepository(connection)
                 showtime_ids = schedules.lock_upcoming_by_movie(movie_id)
-                if showtime_ids and schedules.has_paid_bookings(showtime_ids):
-                    raise ConflictError("Film memiliki jadwal dengan booking lunas.")
-                schedules.cancel_upcoming_by_movie(movie_id)
-            movie_repo.deactivate(movie_id)
+                if showtime_ids:
+                    if schedules.has_paid_bookings(showtime_ids):
+                        raise ConflictError("Film memiliki jadwal dengan booking lunas.")
+                    schedules.cancel_upcoming_by_movie(movie_id)
+                    record_staff_actions(connection, "showtime.cancel", showtime_ids)
+                    _cancel_pending_bookings(connection, showtime_ids)
+            if movie_repo.deactivate(movie_id):
+                record_staff_action(connection, "movie.deactivate", movie_id)
 
     def list_active(
         self,
@@ -121,7 +135,7 @@ class MovieService(ReadService[Movie]):
     ) -> list[Movie]:
         validate_limit(limit)
         validate_offset(offset)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             return self.repository_type(connection).list_active(
                 genre=genre, search=search, limit=limit, offset=offset
             )
@@ -137,7 +151,7 @@ class MovieService(ReadService[Movie]):
     ) -> list[Movie]:
         limit = validate_limit(limit)
         offset = validate_offset(offset)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             return self.repository_type(connection).list_filtered(
                 active_only=active_only,
                 genre=genre,
@@ -149,6 +163,7 @@ class MovieService(ReadService[Movie]):
 
 class ShowtimeService(ReadService[Showtime]):
     repository_type = ShowtimeRepository
+    read_permission = Permission.CATALOG_READ
 
     def create(
         self,
@@ -163,7 +178,7 @@ class ShowtimeService(ReadService[Showtime]):
         price = validate_base_price(base_price)
 
         try:
-            with self._database.transaction() as connection:
+            with self._database.transaction(Permission.CATALOG_WRITE) as connection:
                 movie_repo = MovieRepository(connection)
 
                 movie = movie_repo.get_for_scheduling(movie_id)
@@ -184,13 +199,15 @@ class ShowtimeService(ReadService[Showtime]):
                 )
                 validate_showtime_range(starts_at, calculated_ends_at)
 
-                return self.repository_type(connection).create(
+                showtime = self.repository_type(connection).create(
                     movie_id=movie_id,
                     studio_id=studio_id,
                     starts_at=starts_at,
                     ends_at=calculated_ends_at,
                     base_price=price,
                 )
+                record_staff_action(connection, "showtime.create", showtime.id)
+                return showtime
         except ExclusionViolation as exc:
             raise ConflictError(
                 "Jadwal penayangan bentrok dengan jadwal lain di studio yang sama."
@@ -210,7 +227,7 @@ class ShowtimeService(ReadService[Showtime]):
 
     def cancel(self, showtime_id: int) -> Showtime:
         """Membatalkan jadwal tayang."""
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_WRITE) as connection:
             repo = self.repository_type(connection)
             showtime = repo.lock(showtime_id)
             if showtime is None:
@@ -225,11 +242,13 @@ class ShowtimeService(ReadService[Showtime]):
             updated = repo.update_status(showtime_id, ShowtimeStatus.CANCELLED)
             if updated is None:
                 raise NotFoundError(f"Jadwal dengan ID {showtime_id} tidak ditemukan.")
+            record_staff_action(connection, "showtime.cancel", showtime_id)
+            _cancel_pending_bookings(connection, [showtime_id])
             return updated
 
     def complete(self, showtime_id: int) -> Showtime:
         """Menandai jadwal tayang selesai."""
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_WRITE) as connection:
             repo = self.repository_type(connection)
             showtime = repo.lock(showtime_id)
             if showtime is None:
@@ -246,14 +265,15 @@ class ShowtimeService(ReadService[Showtime]):
             updated = repo.update_status(showtime_id, ShowtimeStatus.COMPLETED)
             if updated is None:
                 raise NotFoundError(f"Jadwal dengan ID {showtime_id} tidak ditemukan.")
+            record_staff_action(connection, "showtime.complete", showtime_id)
             return updated
 
     def list_by_movie(self, movie_id: int, *, active_only: bool = True) -> list[Showtime]:
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             return self.repository_type(connection).list_by_movie(movie_id, active_only=active_only)
 
     def list_by_studio(self, studio_id: int, *, active_only: bool = True) -> list[Showtime]:
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             return self.repository_type(connection).list_by_studio(
                 studio_id, active_only=active_only
             )
@@ -268,7 +288,7 @@ class ShowtimeService(ReadService[Showtime]):
     ) -> list[Showtime]:
         validate_limit(limit)
         validate_offset(offset)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             return self.repository_type(connection).list_upcoming(
                 movie_id=movie_id, studio_id=studio_id, limit=limit, offset=offset
             )
@@ -284,7 +304,7 @@ class ShowtimeService(ReadService[Showtime]):
     ) -> list[Showtime]:
         limit = validate_limit(limit)
         offset = validate_offset(offset)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             return self.repository_type(connection).list_filtered(
                 upcoming_only=upcoming_only,
                 movie_id=movie_id,
@@ -295,7 +315,7 @@ class ShowtimeService(ReadService[Showtime]):
 
     def get_seat_availability(self, showtime_id: int) -> ShowtimeSeatAvailability:
         """Mengambil status ketersediaan seluruh kursi fisik studio pada jadwal tayang."""
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.CATALOG_READ) as connection:
             repo = self.repository_type(connection)
             showtime = repo.get(showtime_id)
             if showtime is None:

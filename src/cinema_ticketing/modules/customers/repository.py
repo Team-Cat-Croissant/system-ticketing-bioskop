@@ -24,6 +24,9 @@ class CustomerRepository(SQLRepository[Customer]):
         LIMIT %s OFFSET %s
     """
 
+    def get_for_share(self, customer_id: int) -> Customer | None:
+        return self._fetch_one(f"{self.get_query} FOR SHARE", (customer_id,))
+
     def find_by_email(self, email: str) -> Customer | None:
         return self._fetch_one(
             """

@@ -17,7 +17,13 @@ class TaskRunner:
         self._closed = False
         self._poll_id = None
 
-    def submit(self, work: Callable[[], Any], on_success: Callable[[Any], None]) -> bool:
+    def submit(
+        self,
+        work: Callable[[], Any],
+        on_success: Callable[[Any], None],
+        *,
+        on_failure: Callable[[Exception], None] | None = None,
+    ) -> bool:
         if self.busy or self._closed:
             return False
         self.busy = True
@@ -34,15 +40,24 @@ class TaskRunner:
             self.busy = False
             self.on_busy(False)
             try:
-                on_success(future.result())
+                result = future.result()
+            except Exception as exc:
+                if on_failure is not None:
+                    on_failure(exc)
+                self.on_error(exc)
+                return
+            try:
+                on_success(result)
             except Exception as exc:
                 self.on_error(exc)
 
         self._poll_id = self.root.after(50, poll)
         return True
 
-    def close(self) -> None:
+    def close(self, cleanup: Callable[[], None] | None = None) -> None:
         self._closed = True
         if self._poll_id is not None:
             self.root.after_cancel(self._poll_id)
-        self._executor.shutdown(wait=False, cancel_futures=True)
+        if cleanup is not None:
+            self._executor.submit(cleanup)
+        self._executor.shutdown(wait=False, cancel_futures=cleanup is None)

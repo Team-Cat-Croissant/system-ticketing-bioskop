@@ -5,8 +5,10 @@ from decimal import Decimal
 
 from psycopg.errors import CheckViolation, ForeignKeyViolation, UniqueViolation
 
+from cinema_ticketing.core.access import Permission
 from cinema_ticketing.core.enums import PaymentStatus
 from cinema_ticketing.core.exceptions import ConflictError, NotFoundError, ValidationError
+from cinema_ticketing.database.connection import record_staff_action
 from cinema_ticketing.modules.bookings.repository import BookingRepository
 from cinema_ticketing.modules.bookings.service import BookingService
 from cinema_ticketing.modules.payments.models import Payment, PaymentResult
@@ -25,6 +27,7 @@ class PaymentService(ReadService[Payment]):
     """Pemilik transaksi payment → booking → ticket."""
 
     repository_type = PaymentRepository
+    read_permission = Permission.PAYMENT
 
     def process_payment(
         self,
@@ -47,9 +50,9 @@ class PaymentService(ReadService[Payment]):
         status = PaymentStatus.SUCCESS if simulate_success else PaymentStatus.FAILED
 
         try:
-            with self._database.transaction() as connection:
+            with self._database.transaction(Permission.PAYMENT) as connection:
                 payment_repo = self.repository_type(connection)
-                booking = BookingService.require_payable(connection, booking_id)
+                booking, showtime = BookingService._lock_for_payment(connection, booking_id)
                 if payment_repo.get_success_by_booking(booking_id) is not None:
                     raise ConflictError(
                         "Booking sudah memiliki pembayaran SUCCESS; pembayaran ulang ditolak."
@@ -60,9 +63,13 @@ class PaymentService(ReadService[Payment]):
                         f"({booking.total_amount})."
                     )
 
-                effective_time = paid_at or datetime.now(UTC)
+                now = datetime.now(UTC)
+                BookingService._check_payable(booking, showtime, now)
+                effective_time = paid_at or now
                 if status == PaymentStatus.SUCCESS and paid_at is not None:
-                    BookingService.validate_recorded_payment_time(booking, paid_at)
+                    BookingService.validate_recorded_payment_time(
+                        booking, paid_at, reference_time=now
+                    )
                 payment = payment_repo.create(
                     booking_id=booking_id,
                     provider_reference=reference,
@@ -71,6 +78,7 @@ class PaymentService(ReadService[Payment]):
                     status=status,
                     paid_at=effective_time if status == PaymentStatus.SUCCESS else None,
                 )
+                record_staff_action(connection, "payment.process", payment.id)
 
                 if status != PaymentStatus.SUCCESS:
                     return PaymentResult(payment=payment, booking=booking, tickets=[])
@@ -110,7 +118,7 @@ class PaymentService(ReadService[Payment]):
     ) -> list[Payment]:
         """Riwayat percobaan pembayaran sebuah booking, terbaru lebih dahulu."""
         validate_pagination(limit, offset)
-        with self._database.transaction() as connection:
+        with self._database.transaction(Permission.PAYMENT) as connection:
             if BookingRepository(connection).get(booking_id) is None:
                 raise NotFoundError(f"Booking dengan ID {booking_id} tidak ditemukan.")
             return self.repository_type(connection).list_by_booking(
