@@ -1,0 +1,123 @@
+<mxfile host="app.diagrams.net" agent="ChatGPT" compressed="false">
+  <diagram id="acidflow" name="Transaction Flow ACID">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1960" pageHeight="1270" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="4hPaJrP5Zs5LqolZv_8E-3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="950" width="900" x="60" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="4hPaJrP5Zs5LqolZv_8E-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="960" width="930" x="990" y="155" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_start_a" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=19;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="BEGIN" vertex="1">
+          <mxGeometry height="65" width="318" x="340" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_insert_b" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="INSERT bookings&lt;br&gt;status PENDING + expires_at" vertex="1">
+          <mxGeometry height="84" width="447" x="275" y="393" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_insert_t" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="INSERT N tickets&lt;br&gt;status RESERVED" vertex="1">
+          <mxGeometry height="84" width="447" x="275" y="521" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_guard" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="CHECK DB CONSTRAINT&lt;br&gt;partial UNIQUE pada kursi aktif" vertex="1">
+          <mxGeometry height="82" width="447" x="276" y="649" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_decide_a" parent="1" style="shape=rhombus;rounded=0;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="Semua valid?" vertex="1">
+          <mxGeometry height="106" width="199" x="398" y="772" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_rollback_a" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="ROLLBACK&lt;br&gt;tidak ada booking parsial" vertex="1">
+          <mxGeometry height="87" width="328" x="95" y="968" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_commit_a" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="COMMIT&lt;br&gt;booking + tickets atomik" vertex="1">
+          <mxGeometry height="87" width="325" x="577" y="968" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_a0" edge="1" parent="1" source="tx_start_a" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;dashed=1;flowAnimation=1;" target="tx_insert_b" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_a1" edge="1" parent="1" source="tx_insert_b" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;flowAnimation=1;dashed=1;" target="tx_insert_t" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_a2" edge="1" parent="1" source="tx_insert_t" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;dashed=1;flowAnimation=1;" target="tx_guard" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_a3" edge="1" parent="1" source="tx_guard" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;flowAnimation=1;dashed=1;" target="tx_decide_a" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_no_a" edge="1" parent="1" source="tx_decide_a" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=light-dark(#000000, #e38686);labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;dashed=1;flowAnimation=1;" target="tx_rollback_a" value="Tidak">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="259" y="825" />
+              <mxPoint x="259" y="950" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tx_yes_a" edge="1" parent="1" source="tx_decide_a" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=light-dark(#000000, #5aaa8e);labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;dashed=1;flowAnimation=1;" target="tx_commit_a" value="Ya">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="738" y="825" />
+              <mxPoint x="738" y="950" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tx_start_b" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="Booking valid &amp;amp; payment&lt;br&gt;berhasil (simulasi)" vertex="1">
+          <mxGeometry height="66" width="418" x="1226" y="284" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_lock" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="BEGIN + lock booking&lt;br&gt;cek PENDING, belum expired" vertex="1">
+          <mxGeometry height="85" width="418" x="1226" y="395" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_pay_update" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="INSERT / UPDATE payment&lt;br&gt;status SUCCESS" vertex="1">
+          <mxGeometry height="85" width="418" x="1226" y="526" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_book_update" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="UPDATE bookings → PAID&lt;br&gt;UPDATE tickets → ISSUED" vertex="1">
+          <mxGeometry height="85" width="418" x="1226" y="657" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_decide_b" parent="1" style="shape=rhombus;rounded=0;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="Semua valid?" vertex="1">
+          <mxGeometry height="108" width="210" x="1329" y="776" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_rollback_b" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="ROLLBACK&lt;br&gt;status tidak berubah parsial" vertex="1">
+          <mxGeometry height="87" width="328" x="1040" y="972" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_commit_b" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="COMMIT&lt;br&gt;tiket sah terbit" vertex="1">
+          <mxGeometry height="87" width="315" x="1520" y="972" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_b0" edge="1" parent="1" source="tx_start_b" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#1D7A5A;labelBackgroundColor=#FFFFFF;dashed=1;flowAnimation=1;" target="tx_lock" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_b1" edge="1" parent="1" source="tx_lock" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#1D7A5A;labelBackgroundColor=#FFFFFF;dashed=1;flowAnimation=1;" target="tx_pay_update" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_b2" edge="1" parent="1" source="tx_pay_update" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#1D7A5A;labelBackgroundColor=#FFFFFF;dashed=1;flowAnimation=1;" target="tx_book_update" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_b3" edge="1" parent="1" source="tx_book_update" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#1D7A5A;labelBackgroundColor=#FFFFFF;dashed=1;flowAnimation=1;" target="tx_decide_b" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tx_no_b" edge="1" parent="1" source="tx_decide_b" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=light-dark(#000000, #e38686);labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;dashed=1;flowAnimation=1;" target="tx_rollback_b" value="Tidak">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1204" y="832" />
+              <mxPoint x="1204" y="958" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tx_yes_b" edge="1" parent="1" source="tx_decide_b" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=light-dark(#000000, #5aaa8e);labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;dashed=1;flowAnimation=1;" target="tx_commit_b" value="Ya">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1678" y="832" />
+              <mxPoint x="1678" y="958" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="4hPaJrP5Zs5LqolZv_8E-2" parent="1" style="text;whiteSpace=wrap;html=1;" value="TRANSAKSI B - PAYMENT · DIMAS" vertex="1">
+          <mxGeometry height="40" width="230" x="1010" y="175" as="geometry" />
+        </mxCell>
+        <mxCell id="4hPaJrP5Zs5LqolZv_8E-4" parent="1" style="text;whiteSpace=wrap;html=1;" value="TRANSAKSI A - RESERVASI · ADAM" vertex="1">
+          <mxGeometry height="40" width="240" x="95" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="4hPaJrP5Zs5LqolZv_8E-5" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=middle;rounded=0;fontSize=23;" value="Transaction Flow ACID Ticketing Bioskop" vertex="1">
+          <mxGeometry height="30" width="520" x="50" y="70" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

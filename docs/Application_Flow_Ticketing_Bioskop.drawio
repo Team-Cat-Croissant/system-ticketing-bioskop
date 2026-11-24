@@ -1,0 +1,127 @@
+<mxfile host="app.diagrams.net" agent="ChatGPT" compressed="false">
+  <diagram id="appflow" name="Application Flow">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1960" pageHeight="1280" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="a_start" parent="1" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="&lt;b&gt;MULAI&lt;/b&gt;&lt;br&gt;Jalankan script/test" vertex="1">
+          <mxGeometry height="73" width="210" x="84" y="205" as="geometry" />
+        </mxCell>
+        <mxCell id="a_init" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="Load settings dan siapkan skenario Python" vertex="1">
+          <mxGeometry height="73" width="243" x="354" y="205" as="geometry" />
+        </mxCell>
+        <mxCell id="a_connect" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=16;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="Buka koneksi&lt;br&gt;PostgreSQL" vertex="1">
+          <mxGeometry height="73" width="245" x="657" y="205" as="geometry" />
+        </mxCell>
+        <mxCell id="a_dbcheck" parent="1" style="shape=rhombus;rounded=0;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=15;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="DB&lt;br&gt;tersambung?" vertex="1">
+          <mxGeometry height="99" width="157" x="981" y="192" as="geometry" />
+        </mxCell>
+        <mxCell id="a_fail" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=15;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="Catat error koneksi&lt;br&gt;Perbaiki konfigurasi" vertex="1">
+          <mxGeometry height="74" width="215" x="952" y="343" as="geometry" />
+        </mxCell>
+        <mxCell id="a_scenario" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="&lt;b&gt;SKENARIO PYTHON&lt;/b&gt;&lt;br&gt;Siapkan input operasi" vertex="1">
+          <mxGeometry height="73" width="253" x="1214" y="205" as="geometry" />
+        </mxCell>
+        <mxCell id="a_operation" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="Panggil operasi service" vertex="1">
+          <mxGeometry height="78" width="240" x="1522" y="202" as="geometry" />
+        </mxCell>
+        <mxCell id="a_exit" parent="1" style="shape=ellipse;rounded=0;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=15;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="Akhiri script/test" vertex="1">
+          <mxGeometry height="62" width="146" x="1745" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="a_edge_a_start" edge="1" parent="1" source="a_start" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;" target="a_init" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_edge_a_init" edge="1" parent="1" source="a_init" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;" target="a_connect" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_edge_a_connect" edge="1" parent="1" source="a_connect" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;" target="a_dbcheck" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_edge_a_dbcheck" edge="1" parent="1" source="a_dbcheck" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=light-dark(#000000, #5aaa8e);labelBackgroundColor=#FFFFFF;" target="a_scenario" value="Ya">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_edge_a_scenario" edge="1" parent="1" source="a_scenario" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;" target="a_operation" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_edge_no" edge="1" parent="1" source="a_dbcheck" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=light-dark(#000000, #e38686);labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a_fail" value="Tidak">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_retry" edge="1" parent="1" source="a_fail" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=light-dark(#000000, #e38686);labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=7 4;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;flowAnimation=1;" target="a_connect" value="Jalankan ulang">
+          <mxGeometry relative="1" x="-0.3297" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a_exit_edge" edge="1" parent="1" source="a_operation" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=light-dark(#000000, #e38686);labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a_exit" value="Selesai">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_domains" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=17;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="DOMAIN DAN PEMILIK · fitur target dikembangkan masing-masing anggota" vertex="1">
+          <mxGeometry height="55" width="1792" x="85" y="476" as="geometry" />
+        </mxCell>
+        <mxCell id="a_to_menu" edge="1" parent="1" source="a_operation" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" target="a_domains" value="">
+          <mxGeometry relative="1" x="0.1117" as="geometry">
+            <Array as="points">
+              <mxPoint x="1640.5" y="280" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="a_customers" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=18;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="&lt;b&gt;01 CUSTOMER &amp;amp; PROFILE · Yusep&lt;/b&gt;&lt;br&gt;CRUD customer/profile dan validasi&lt;br&gt;customers, profile" vertex="1">
+          <mxGeometry height="194" width="335" x="70" y="597" as="geometry" />
+        </mxCell>
+        <mxCell id="a_operation_a_customers" edge="1" parent="1" source="a_domains" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;exitX=0.08482142857142858;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a_customers" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_cinemas" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=18;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="&lt;b&gt;02 CINEMA &amp;amp; STUDIO · Falih&lt;/b&gt;&lt;br&gt;CRUD cinema, studio, kursi&lt;br&gt;cinemas, studios, seats" vertex="1">
+          <mxGeometry height="194" width="335" x="438" y="597" as="geometry" />
+        </mxCell>
+        <mxCell id="a_operation_a_cinemas" edge="1" parent="1" source="a_domains" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;exitX=0.29017857142857145;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a_cinemas" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_movies" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=18;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="&lt;b&gt;03 MOVIE &amp;amp; SHOWTIME · Falih&lt;/b&gt;&lt;br&gt;CRUD movie, jadwal, harga&lt;br&gt;movies, showtimes" vertex="1">
+          <mxGeometry height="194" width="335" x="806" y="597" as="geometry" />
+        </mxCell>
+        <mxCell id="a_operation_a_movies" edge="1" parent="1" source="a_domains" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#275D8B;labelBackgroundColor=#FFFFFF;exitX=0.4955357142857143;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a_movies" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_booking" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=18;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="&lt;b&gt;04 BOOKING &amp;amp; TICKET · Adam&lt;/b&gt;&lt;br&gt;Reservasi, cancel, expiry, ACID&lt;br&gt;bookings, tickets" vertex="1">
+          <mxGeometry height="194" width="335" x="1174" y="597" as="geometry" />
+        </mxCell>
+        <mxCell id="a_operation_a_booking" edge="1" parent="1" source="a_domains" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;exitX=0.7008928571428571;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a_booking" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_payments" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=18;fontStyle=0;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="&lt;b&gt;05 PAYMENT &amp;amp; REPORT · Dimas&lt;/b&gt;&lt;br&gt;Payment atomik dan query laporan&lt;br&gt;payments + baca data domain" vertex="1">
+          <mxGeometry height="194" width="335" x="1542" y="597" as="geometry" />
+        </mxCell>
+        <mxCell id="a_operation_a_payments" edge="1" parent="1" source="a_domains" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#A9651C;labelBackgroundColor=#FFFFFF;exitX=0.90625;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="a_payments" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_backendlabel" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=left;verticalAlign=middle;fontSize=17;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;strokeWidth=0;fillColor=none;rounded=0;" value="SEMUA MODUL MENGGUNAKAN LAYER YANG SAMA" vertex="1">
+          <mxGeometry height="34" width="920" x="80" y="855" as="geometry" />
+        </mxCell>
+        <mxCell id="a_entry" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="&lt;b&gt;PYTHON&lt;/b&gt;&lt;br&gt;Script dan Pytest" vertex="1">
+          <mxGeometry height="90" width="398" x="81" y="913" as="geometry" />
+        </mxCell>
+        <mxCell id="a_service" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="SERVICE&lt;br&gt;&lt;font style=&quot;font-size:14px&quot;&gt;Validasi &amp;amp; transaksi&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="398" x="539" y="913" as="geometry" />
+        </mxCell>
+        <mxCell id="a_repository" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="&lt;b&gt;REPOSITORY&lt;/b&gt;&lt;br&gt;SQL eksplisit · psycopg" vertex="1">
+          <mxGeometry height="90" width="398" x="996" y="913" as="geometry" />
+        </mxCell>
+        <mxCell id="a_db" parent="1" style="shape=rectangle;rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=2;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;fontFamily=Helvetica;spacingLeft=12;spacingRight=12;spacingTop=6;spacingBottom=6;" value="&lt;b&gt;POSTGRESQL&lt;/b&gt;&lt;br&gt;system_ticketing_bioskop" vertex="1">
+          <mxGeometry height="90" width="398" x="1453" y="913" as="geometry" />
+        </mxCell>
+        <mxCell id="a_layer_0" edge="1" parent="1" source="a_entry" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;" target="a_service" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_layer_1" edge="1" parent="1" source="a_service" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;" target="a_repository" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="a_layer_2" edge="1" parent="1" source="a_repository" style="edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;html=1;rounded=1;strokeWidth=2.4;endArrow=block;endFill=1;fontSize=13;fontColor=#087E8B;labelBackgroundColor=#FFFFFF;" target="a_db" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="bKOpo5589Ld3aI52wPx5-2" parent="1" style="text;whiteSpace=wrap;fontSize=20;" value="Application Flow Ticketing Bioskop" vertex="1">
+          <mxGeometry height="40" width="420" x="90" y="90" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
