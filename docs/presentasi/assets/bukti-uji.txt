@@ -1,0 +1,8 @@
+Jalankan GUI dan PostgreSQL pada basis data uji
+PostgreSQL 18.6 · migration 0001–0010
+
+Perebutan satu kursi    2 percobaan · 1 tercatat · 1 ditolak
+Pembayaran booking    FAILED → SUCCESS
+Status akhir          PAID · 2 tiket ISSUED
+Okupansi laporan      2 dari 40 kursi · 5,00%
+Audit booking         1 catatan pembuatan booking

@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102422">
+<title>Sistem Ticketing Bioskop · Sistem Basis Data &amp; OOP</title>
+<style>
+:root{color-scheme:dark;--bg:#101a19;--panel:#192826;--ink:#f5f1e7;--mute:#b2beb5;--line:#40504a;--mint:#dbf489;--hot:#ff9278;--paper:#f5eedf;--dark:#152722;--mono:"IBM Plex Mono",Consolas,monospace;--sans:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:var(--sans);color:var(--ink)}button,input{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:4px}button[disabled]{opacity:.35;cursor:default}[hidden]{display:none!important}#app{min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px clamp(18px,4.5vw,72px);background:#101a19;border-bottom:1px solid var(--line)}header strong{font-weight:720;letter-spacing:-.02em}header small{color:var(--mute);margin-left:10px}footer{border:0;border-top:1px solid var(--line)}.quiet,.nav,.primary,.chip{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:9px 13px;min-height:41px}.quiet:hover,.nav:hover,.chip:hover{border-color:var(--mint)}.primary,.chip[aria-pressed=true]{background:var(--mint);color:var(--dark);border-color:var(--mint);font-weight:750}.primary:hover{background:#f0ffb8}.nav-group,.actions,.tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.slide{max-width:1450px;margin:auto;width:100%;padding:clamp(25px,4.15vw,64px) clamp(22px,7vw,112px);align-self:center}.slide h1,.slide h2{letter-spacing:-.055em;line-height:1.02;text-wrap:balance;margin:0 0 19px}.slide h1{font-size:clamp(57px,8.1vw,122px)}.slide h2{font-size:clamp(38px,5.1vw,76px)}.slide h3{font-size:clamp(22px,2.6vw,34px);letter-spacing:-.03em;margin:0 0 10px}.slide p{margin:0 0 14px;line-height:1.47}.topic,.eyebrow,.counter,.source,.relation small,.ticket small{font-family:var(--mono);font-size:.82rem;letter-spacing:.065em}.topic{color:var(--mint);text-transform:uppercase;margin-bottom:12px!important}.intro{color:var(--mute);font-size:clamp(17px,1.65vw,23px);max-width:73ch}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(22px,4vw,60px)}.cover .two{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}.cover .intro{max-width:34ch}.cover .primary{margin-top:12px}.cover-art{min-width:0;position:relative;background:#20332d;padding:28px;border:1px solid var(--line);border-radius:8px;overflow:hidden}.cover-art .eyebrow{color:var(--mint);text-align:center}.screen{height:9px;background:var(--mint);border-radius:50%;margin:10px auto 22px;width:76%;box-shadow:0 5px 30px #dbf48950}.seats{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;margin:0 auto 23px;max-width:400px}.seats i{min-height:19px;aspect-ratio:1.35;background:#41574d;border:1px solid #62766b;border-radius:6px 6px 2px 2px}.seats i:nth-child(8n+4){margin-right:5px}.seats i:nth-child(8n+5){margin-left:5px}.seats i.active{background:var(--hot);border-color:var(--hot);box-shadow:0 0 15px #ff927849}.ticket{display:flex;justify-content:space-between;gap:14px;background:var(--paper);color:var(--dark);padding:17px 18px;border-radius:4px;font-family:var(--mono)}.ticket div+div{border-left:1px dashed #7c8678;padding-left:16px}.ticket b{display:block;font-size:clamp(16px,2vw,27px);margin-top:4px}.tabs{margin:20px 0 14px}.detail{background:var(--panel);border-left:3px solid var(--mint);padding:clamp(16px,2.4vw,28px);min-width:0}.detail p:last-child{margin-bottom:0}.flow{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:25px 0 15px}.flow .chip{flex:1 0 auto;text-align:left}.flow span{color:var(--mute)}.label-value{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:12px 0}.label-value:last-child{border-bottom:0}.label-value span{color:var(--mute)}.label-value b{color:var(--mint)}.source{color:var(--mute);font-size:.74rem;letter-spacing:0;margin:15px 0 0!important;overflow-wrap:anywhere}
+.erd{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:17px 0 12px}.relation{display:flex;align-items:center;justify-content:space-between;gap:9px;background:var(--panel);padding:8px 12px;border:1px solid var(--line);border-radius:5px}.relation small{color:var(--mute);font-size:.72rem;text-align:center}.relation .chip{font-family:var(--mono);font-size:.82rem;padding:5px 8px;min-height:35px}.erd-info{min-height:94px}.erd-info b{font-family:var(--mono);color:var(--mint);display:block;margin-bottom:5px}.code{display:block;background:#0d1615;border:1px solid var(--line);border-radius:5px;color:var(--mint);margin:0;padding:clamp(14px,2vw,25px);white-space:pre-wrap;overflow-wrap:anywhere;font:clamp(13px,1.42vw,18px)/1.5 var(--mono);min-width:0}.callout{margin-top:17px!important;color:var(--mute)}.sim{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 12px}.sim div{border:1px solid var(--line);padding:13px;background:var(--panel)}.sim small{color:var(--mute);display:block;margin-bottom:7px}.sim b{color:var(--mint);font-family:var(--mono);overflow-wrap:anywhere}.bar{margin:8px 0 0;accent-color:var(--mint);width:100%}.big{font-size:clamp(42px,7.2vw,95px);letter-spacing:-.075em;color:var(--mint);font-weight:770;line-height:1.1;margin-bottom:5px}.choices{display:grid;gap:10px;margin:20px 0}.choices button{text-align:left}.quiz-result{min-height:47px}.active-name{color:var(--mute);font-size:.87rem}.counter{white-space:nowrap;color:var(--mint)}.progress{height:3px;position:fixed;bottom:0;left:0;background:var(--mint);width:10%;transition:width .2s}.shortcut{color:var(--mute);font-size:.83rem}dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:20px;width:min(500px,calc(100% - 30px));max-height:85vh}dialog::backdrop{background:#0009}dialog .actions{justify-content:space-between}.toc{display:grid;gap:6px;margin-top:12px}.toc button{text-align:left}
+@media(max-width:750px){header small,.shortcut,.active-name{display:none}.two,.cover .two,.erd{grid-template-columns:1fr}.cover-art{padding:17px}.slide{padding:27px 19px}.slide h1{font-size:clamp(43px,11vw,76px)}footer,header{padding:10px 14px}.relation .chip{font-size:.76rem}.ticket{padding:13px}.detail{min-height:0}.flow{gap:6px}.flow .chip{flex:0 1 auto}}
+@media(max-width:360px){.relation{gap:4px;padding:5px}.relation small{font-size:.62rem}.relation .chip{padding:4px}.nav{padding:7px}.seats{gap:4px}}
+.slide h1:focus,.slide h2:focus{outline:none}
+footer{position:sticky;bottom:0;z-index:2}.progress{z-index:3;pointer-events:none}
+@media(min-width:751px) and (max-height:900px){
+  header,footer{padding-block:10px}
+  .slide{padding-block:clamp(18px,3.2vh,30px)}
+  .slide h1{font-size:clamp(49px,6.5vw,100px)}
+  .slide h2{font-size:clamp(37px,4.5vw,66px);margin-bottom:14px}
+  .intro{font-size:clamp(16px,1.58vw,21px)}
+  .erd{gap:7px;margin-block:13px 10px}
+  .relation{padding-block:5px}.relation .chip{min-height:32px}
+  .detail{padding-block:17px}.erd-info{min-height:79px}
+}
+@media print{body{color:#111;background:white}#app{display:block}header,footer,dialog,.progress,.cover .primary{display:none!important}.slide[hidden],.slide{display:block!important;break-after:page;padding:24px 30px}.slide:last-child{break-after:auto}.slide h2{font-size:36px}.slide h1{font-size:58px}.topic,.intro,.source,.code,.detail,.relation,.chip,.sim b,.sim small,.big{color:#142b22;background:white}.cover-art{print-color-adjust:exact}.two,.cover .two,.erd{grid-template-columns:1fr 1fr}}
+
+.trace{margin-top:16px}
+.trace-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.trace-switch select{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:9px;max-width:100%;min-height:41px}
+.trace-track{list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+.trace-track li{position:relative;border:1px solid var(--line);background:var(--panel);padding:10px 12px;border-radius:5px;min-width:0;display:flex;flex-direction:column;gap:3px;transition:background .22s,border-color .22s}
+.trace-track li:not(:last-child)::after{content:"→";position:absolute;left:100%;top:50%;translate:0 -50%;width:16px;text-align:center;color:var(--mute);pointer-events:none}
+.trace-track small{color:var(--mute);font-family:var(--mono);font-size:.72rem}.trace-track strong{overflow-wrap:anywhere}
+.trace-track li[aria-current=step]{border-color:var(--mint);background:#2a3d2b}
+.trace-track li[data-outcome=error][aria-current=step]{border-color:var(--hot);background:#422e29}
+.trace-track li[data-done=true]:not(:last-child)::after{color:var(--mint)}
+.trace-detail{min-height:110px}
+.trace-detail h3,.demo-result h3{font-size:clamp(20px,2.2vw,28px)}
+.trace-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:12px}
+.trace-count{color:var(--mute);font: .78rem var(--mono);margin-right:auto}
+.case-list{list-style:none;margin:10px 0 0;padding:0}.case-list li{padding:8px 0;border-top:1px solid var(--line)}
+.case-list span{color:var(--mint);margin-right:8px}
+.relation{transition:border-color .2s,background .2s}.relation.is-linked{border-color:#91a956;background:#27382a}
+.demo-layout{align-items:start;margin-top:14px}
+.demo-venue{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:15px;min-width:0}
+.demo-seats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:12px 0}
+.demo-seat{min-width:0;padding:7px 3px;min-height:37px;background:#33483d;color:var(--ink);border:1px solid #6d826d;border-radius:5px 5px 2px 2px;font-family:var(--mono);transition:background .24s,color .24s}
+.demo-seat[aria-pressed=true]{background:var(--mint);color:var(--dark);border-color:var(--mint);font-weight:800}
+.demo-seat[data-state=occupied],.demo-seat[data-state=issued]{background:#44322e;border-color:#9e695a;color:#ffc4b1}
+.demo-seat[data-state=held]{background:#536035;color:#f3ffca;border-color:var(--mint)}
+.demo-seat:disabled{opacity:1}.demo-seat[data-state=available]:disabled{opacity:.55}
+.demo-seat[data-state=occupied]::after{content:" ×"}
+.demo-seat[data-state=held]::after{content:" •"}
+.demo-seat[data-state=issued]::after{content:" ✓"}
+.demo-summary{font-size:.87rem;color:var(--mute);min-height:1.3em}
+.demo-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.demo-result{min-height:110px}
+.demo-layout .sim{margin:0 0 10px}
+.demo-layout .sim div{padding:8px 11px}
+.demo-layout .sim small{margin-bottom:4px}
+@media(max-width:750px){
+  .trace-track{grid-template-columns:1fr;gap:11px}
+  .trace-track li:not(:last-child)::after{content:"↓";left:12px;top:100%;translate:0 -1px}
+  .demo-controls button{font-size:.89rem}
+}
+.static-motion :is(.progress,.trace-track li,.demo-seat,.relation){transition:none}
+@media print{.trace-controls,.demo-controls{display:none!important}.slide:not([hidden]){animation:none}}
+@media(prefers-reduced-motion:reduce){.progress,.trace-track li,.demo-seat,.relation{transition:none}.slide:not([hidden]){animation:none}}
+:root{--ease-out:cubic-bezier(.19,1,.22,1);--ease-in-out:cubic-bezier(.2,.65,.2,1)}
+#deck{position:relative;isolation:isolate;background:radial-gradient(ellipse at 85% 15%,#2c433533,transparent 52%),var(--bg)}
+#deck .leaving{position:absolute;inset:0 0 auto;pointer-events:none;z-index:-1}
+.download{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
+.download span{margin-left:7px}
+.media-grid{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(220px,1fr);gap:22px;align-items:start;margin-top:14px}
+.media-frame{margin:0;border:1px solid #5b6e60;border-radius:8px;overflow:hidden;background:#182725}
+.media-open{display:grid;place-items:center;width:100%;padding:0;border:0;background:#111f1b;color:var(--ink);border-radius:0;cursor:zoom-in}
+.media-open:hover{background:#26382e}
+.media-open img{display:block;width:100%;height:clamp(230px,42vh,435px);object-fit:contain}
+.media-frame{background:#0e1916}
+#gui-gallery .media-open{padding:14px;background:radial-gradient(ellipse at 50% 34%,#243e33,#14231e);min-height:0}
+#gui-gallery .media-open img{height:clamp(220px,38vh,410px);border-radius:4px}
+#gui-gallery .media-open:hover{background:radial-gradient(ellipse at 50% 34%,#2f4a3c,#192b23)}
+.trace[data-playing=true] .trace-track li[aria-current=step]::before{
+  content:"";position:absolute;left:11px;right:11px;bottom:-1px;height:2px;background:var(--mint);
+  transform-origin:left;animation:step-progress 1.6s linear both;
+}
+@keyframes step-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.media-frame figcaption{color:var(--mute);font: .72rem var(--mono);padding:9px 12px;border-top:1px solid var(--line)}
+.media-notes{min-height:150px}.media-notes h3{font-size:clamp(20px,2.55vw,31px)}
+.media-notes .source{display:block}.media-actions{margin-bottom:9px}
+.media-focus{max-width:min(1320px,96vw);width:96vw;max-height:93dvh;overflow:auto}
+.media-focus img{display:block;max-width:100%;height:auto;margin:12px auto 0;border-radius:5px;background:#141e1b}
+.media-focus h2{margin:0;font-size:1.18rem}
+.media-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px}
+.evidence-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.evidence-card{border-top:3px solid var(--mint);background:var(--panel);padding:15px}
+.evidence-card strong{display:block;color:var(--mint);font:700 clamp(20px,3vw,40px)/1.15 var(--sans);letter-spacing:-.045em;margin:9px 0}
+.evidence-card p{margin:0;color:var(--mute)}
+@media(max-width:750px){.media-grid,.evidence-grid{grid-template-columns:1fr}.media-open img,#gui-gallery .media-open img{height:auto;max-height:420px}.media-focus h2{flex:1}.download span{display:none}}
+@media(max-width:490px){header{flex-wrap:wrap;gap:8px}header .actions{justify-content:space-between;flex:1 1 auto}.download,.quiet{padding-inline:9px}}
+.export-mode body,.export-mode #app{width:100vw;height:100vh;min-height:0;overflow:hidden}
+.export-mode #app{display:block}
+.export-mode #deck{height:100vh;display:grid;place-items:center}
+.export-mode header,.export-mode footer,.export-mode .progress,.export-mode .cover .primary,.export-mode .media-actions,.export-mode .media-frame figcaption,.export-mode .media-links{display:none!important}
+.export-mode .media-open img{height:425px}
+.export-mode #gui-gallery .media-open img{height:410px}
+
+/* The ticket stub stays in the same place throughout the A5 case. */
+:root{--paper:#f2e9d5;--orange:#fcad70;--serif:Georgia,"Liberation Serif",serif}
+header{background:#101a19}.slide h2{font-family:var(--serif);font-weight:normal;letter-spacing:-.044em}
+.cover h1{font-family:var(--serif);font-weight:normal;line-height:.99}
+.cover-art{background:linear-gradient(150deg,#345141,#172a24);border-radius:18px 18px 5px 5px}
+.cover-art .seats i.active{background:var(--mint);border-color:var(--mint);box-shadow:0 0 18px #c4efa24a}
+.ticket,.case-pass,.quiz-stub{background-color:var(--paper);color:var(--dark)}
+.ticket{border-radius:2px 2px 12px 12px}
+.case-layout{display:grid;grid-template-columns:minmax(195px,.68fr) minmax(0,1.85fr);gap:clamp(24px,4vw,64px);align-items:stretch;margin-top:22px}
+.case-pass{--notch:10px;position:relative;display:flex;align-items:center;justify-content:space-between;flex-direction:column;height:clamp(285px,38vh,360px);align-self:start;padding:22px 17px 17px;border-radius:9px;text-align:center;font: .79rem var(--mono);letter-spacing:.07em;mask:radial-gradient(circle at 0 75%,transparent var(--notch),#000 calc(var(--notch) + 1px)) left / 51% 100% no-repeat,radial-gradient(circle at 100% 75%,transparent var(--notch),#000 calc(var(--notch) + 1px)) right / 51% 100% no-repeat}
+.case-pass b{font:normal clamp(84px,8vw,130px)/1 var(--serif);letter-spacing:-.09em}.case-pass span:last-child{display:block;width:100%;border-top:1px dashed #7c8678;padding-top:14px}
+.case-slide h2{font-size:clamp(36px,4.3vw,67px)}
+.case-slide{--case-color:var(--mint)}.case-slide.conflict{--case-color:var(--hot)}
+.case-scene{border-top:1px solid var(--case-color);padding:18px 0;min-width:0}.case-scene h3{font-weight:600;color:var(--case-color);font-size:clamp(22px,2.65vw,38px)}.case-scene p{font-size:clamp(16px,1.5vw,22px);max-width:49ch;color:var(--mute)}
+.case-record{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:clamp(13px,1.3vw,18px)}.case-record strong{margin-left:auto;text-align:right;color:var(--case-color)}.case-record span{color:var(--mute)}
+.conflict .case-record:first-of-type strong{color:var(--mint)}
+.case-focus{color:var(--case-color);font:600 .95rem var(--mono);overflow-wrap:anywhere;margin-top:18px}
+.case-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0}.case-row i{font:normal .9rem var(--mono);padding:14px 0;text-align:center;border:1px solid #66786c;border-radius:12px 12px 4px 4px}.case-row .chosen{color:var(--dark);background:var(--mint)}
+.quiz-stub{border-radius:4px 14px 14px 4px;border-left:5px dashed var(--bg)}.quiz-stub button{background:#1b332a;color:white}
+.focus-toggle{margin-top:15px}.media-frame[data-focus=true] .media-open img{object-fit:contain}
+@media(min-width:751px){.media-grid{grid-template-columns:minmax(0,2.25fr) minmax(220px,1fr)}}
+@media(max-width:750px){.case-layout{grid-template-columns:1fr;gap:13px}.case-pass{height:85px;min-height:0;flex-direction:row;padding:12px 16px}.case-pass b{font-size:55px}.case-pass span:last-child{width:auto;border-top:0;border-left:1px dashed #7c8678;padding:8px 0 8px 10px}.case-scene{padding:12px 0}.case-row{gap:4px}.case-scene h3{font-size:25px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div><strong>Ticketing Bioskop</strong><small>Sistem Basis Data &amp; OOP</small></div>
+  <div class="actions">
+    <a class="primary download" href="ticketing-bioskop.pptx" download>Unduh PPTX<span aria-hidden="true">↓</span></a>
+    <button class="quiet" id="fullscreen" type="button" hidden>Layar penuh</button>
+    <button class="quiet" id="open-menu" type="button">Daftar slide</button>
+  </div>
+</header>
+<main id="deck">
+  <section class="slide cover" data-title="Sistem Ticketing Bioskop" aria-labelledby="title-1">
+    <div class="two">
+      <div>
+        <p class="topic">Sistem Basis Data &amp; OOP</p>
+        <h1 id="title-1" tabindex="-1">Sistem Ticketing Bioskop</h1>
+        <p class="intro">Dua kasir memilih kursi A5 untuk jam yang sama. Bagaimana Python dan PostgreSQL menentukan siapa yang mendapat tiket?</p>
+        <button class="primary" id="start" type="button">Mulai presentasi <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="cover-art" aria-label="Contoh denah dengan kursi A5 terpilih">
+        <p class="eyebrow">LAYAR BIOSKOP</p><div class="screen" aria-hidden="true"></div>
+        <div class="seats" id="cover-seats" aria-hidden="true"></div>
+        <div class="ticket"><div><small>STUDIO</small><b>01</b></div><div><small>KURSI</small><b>A5</b></div><div><small>JAM</small><b>19.30</b></div></div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="slide case-slide " data-title="A5 di denah kasir" aria-labelledby="case-0" hidden>
+    <p class="topic">Studi kasus · Reservasi kursi</p>
+    <h2 id="case-0" tabindex="-1">A5 di denah kasir</h2>
+    <div class="case-layout"><div class="case-pass"><span>STUDIO 01</span><b>A5</b><span>19.30 WIB</span></div>
+      <div class="case-scene"><h3>Kasir pertama memilih A5</h3><p>Di denah, A5 masih tersedia. Pilihan di layar baru menjadi reservasi setelah kasir menyimpannya.</p><div class="case-row" aria-label="Baris A, kursi A5 dipilih"><i class="">A1</i><i class="">A2</i><i class="">A3</i><i class="">A4</i><i class="chosen">A5</i><i class="">A6</i></div><div class="case-focus">BookingService.create_reservation</div></div>
+    </div>
+  </section>
+
+  <section class="slide case-slide " data-title="A5 masuk ke reservasi" aria-labelledby="case-1" hidden>
+    <p class="topic">Studi kasus · Reservasi kursi</p>
+    <h2 id="case-1" tabindex="-1">A5 masuk ke reservasi</h2>
+    <div class="case-layout"><div class="case-pass"><span>STUDIO 01</span><b>A5</b><span>19.30 WIB</span></div>
+      <div class="case-scene"><h3>Satu transaksi menahan A5</h3><p>Service memeriksa jadwal dan kursi. Booking dan tiket disimpan bersama sebelum kasir menerima konfirmasi.</p><div class="case-record"><span>bookings</span><strong>PENDING</strong></div><div class="case-record"><span>tickets · A5</span><strong>RESERVED</strong></div><div class="case-focus">COMMIT</div></div>
+    </div>
+  </section>
+
+  <section class="slide case-slide conflict" data-title="Dua kasir memilih A5" aria-labelledby="case-2" hidden>
+    <p class="topic">Studi kasus · Reservasi kursi</p>
+    <h2 id="case-2" tabindex="-1">Dua kasir memilih A5</h2>
+    <div class="case-layout"><div class="case-pass"><span>STUDIO 01</span><b>A5</b><span>19.30 WIB</span></div>
+      <div class="case-scene"><h3>Jadwal sama, kursi sama</h3><p>Kasir kedua mencoba menyimpan A5. Service memeriksa tiket aktif dan indeks unik parsial menjaga aturan yang sama di PostgreSQL.</p><div class="case-record"><span>Kasir pertama</span><strong>A5 tetap ditahan</strong></div><div class="case-record"><span>Kasir kedua</span><strong>Konflik kursi</strong></div><div class="case-focus">uq_tickets_active_showtime_seat</div></div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Use case dan peran staf" aria-labelledby="title-2" hidden>
+    <p class="topic">Alur aplikasi</p>
+    <h2 id="title-2" tabindex="-1">Use case dan peran staf</h2>
+    <p class="intro">Kasir menjual tiket. Admin operasional mengelola jadwal dan studio. Manajer membaca laporan transaksi.</p>
+    <div class="tabs" id="roles" role="group" aria-label="Pilih peran staf">
+      <button class="chip" type="button" data-key="cashier">Kasir</button>
+      <button class="chip" type="button" data-key="admin">Admin operasional</button>
+      <button class="chip" type="button" data-key="manager">Manajer</button>
+    </div>
+    <div class="two">
+      <div class="detail" aria-live="polite"><h3 id="role-title"></h3><p id="role-description"></p></div>
+      <div><h3>Aksi pada sistem</h3><ul class="case-list" id="role-actions" aria-live="polite"></ul></div>
+    </div>
+    <p class="source">Diagram · Use_Case_Diagram_Ticketing_Bioskop.drawio · Izin staf diperiksa saat operasi membuka transaksi.</p>
+  </section>
+
+  <section class="slide" data-title="Alur aplikasi dan koneksi" aria-labelledby="title-app-flow" hidden>
+    <p class="topic">Alur aplikasi &amp; OOP</p>
+    <h2 id="title-app-flow" tabindex="-1">Alur aplikasi dan koneksi</h2>
+    <p class="intro">Ikuti permintaan dari GUI atau CLI sampai hasil kembali ke pengguna. Bandingkan saat PostgreSQL tersedia dan saat koneksi gagal.</p>
+    <div class="trace" id="app-trace" data-motion-mode="step">
+      <div class="trace-switch"><label for="app-route">Skenario</label>
+        <select id="app-route" data-trace-route>
+          <option value="connected">Koneksi berhasil</option>
+          <option value="disconnected">Koneksi gagal</option>
+        </select>
+      </div>
+      <ol class="trace-track" data-trace-track>
+        <li><strong>Muat pengaturan</strong></li><li><strong>Buka koneksi</strong></li>
+        <li><strong>Jalankan service</strong></li><li><strong>Kembalikan hasil</strong></li>
+      </ol>
+      <div class="detail trace-detail" data-trace-detail aria-live="polite">
+        <h3 data-trace-title>Muat pengaturan</h3><p data-trace-text>GUI atau CLI membaca konfigurasi koneksi.</p>
+      </div>
+      <div class="trace-controls">
+        <span class="trace-count" data-trace-count></span>
+        <button type="button" class="quiet" data-trace-reset>Ulangi</button>
+        <button type="button" class="quiet" data-trace-prev>Sebelumnya</button>
+        <button type="button" class="primary" data-trace-play>Putar</button>
+        <button type="button" class="quiet" data-trace-next>Berikutnya</button>
+      </div>
+    </div>
+    <p class="source">Diagram · Application_Flow_Ticketing_Bioskop.drawio · GUI dan CLI memakai lapisan service dan repository yang sama.</p>
+  </section>
+
+  <section class="slide" data-title="ERD transaksi bioskop" aria-labelledby="title-3" hidden>
+    <p class="topic">Sistem Basis Data</p>
+    <h2 id="title-3" tabindex="-1">ERD transaksi bioskop</h2>
+    <p class="intro">Ikuti A5 dari seats ke tickets, lalu ke bookings. Pilih tabel untuk menyorot relasi dan membaca kuncinya.</p>
+    <div class="erd" id="erd" aria-label="Relasi tabel inti"></div>
+    <div class="detail erd-info" aria-live="polite"><b id="entity-name"></b><p id="entity-detail"></p></div>
+    <p class="source">Diagram · ERD_Final_Sistem_Ticketing_Bioskop.drawio · Kardinalitas pelanggan umum mengikuti migration 0008.</p>
+  </section>
+
+  <section class="slide" data-title="Diagram asli proyek" aria-labelledby="title-diagram-gallery" hidden>
+    <p class="topic">Dokumentasi desain</p>
+    <h2 id="title-diagram-gallery" tabindex="-1">Diagram asli proyek</h2>
+    <div class="tabs media-actions" id="diagram-picker" role="group" aria-label="Pilih diagram asli">
+      <button class="chip" type="button" data-key="application">Application Flow</button>
+      <button class="chip" type="button" data-key="use-case">Use Case</button>
+      <button class="chip" type="button" data-key="erd">ERD</button>
+      <button class="chip" type="button" data-key="user-flow">User Flow</button>
+      <button class="chip" type="button" data-key="acid">Transaksi ACID</button>
+    </div>
+    <div class="media-grid" id="diagram-gallery">
+      <figure class="media-frame">
+        <button class="media-open" type="button" data-media-open aria-label="Perbesar diagram"><img data-media-image alt="Diagram aplikasi" width="1200" height="680"></button>
+        <figcaption>Klik gambar untuk memperbesar dan membuka ukuran asli.</figcaption>
+      </figure>
+      <div class="detail media-notes" aria-live="polite">
+        <h3 data-media-title>Application Flow</h3><p data-media-detail></p>
+        <small class="source" data-media-source></small>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Aturan integritas data" aria-labelledby="title-4" hidden>
+    <p class="topic">Sistem Basis Data</p>
+    <h2 id="title-4" tabindex="-1">Aturan integritas data</h2>
+    <p class="intro">Constraint PostgreSQL melindungi aturan transaksi walaupun beberapa kasir bekerja bersamaan.</p>
+    <div class="tabs" id="constraints" role="group" aria-label="Pilih aturan basis data">
+      <button class="chip" type="button" data-key="seat">Kursi unik</button>
+      <button class="chip" type="button" data-key="payment">Pembayaran unik</button>
+      <button class="chip" type="button" data-key="schedule">Jadwal studio</button>
+      <button class="chip" type="button" data-key="guest">Pelanggan umum</button>
+    </div>
+    <div class="two">
+      <pre class="code" id="constraint-code" tabindex="0"></pre>
+      <div class="detail" aria-live="polite"><h3 id="constraint-title"></h3><p id="constraint-detail"></p></div>
+    </div>
+    <p class="source">Acuan SQL · migrations/0004_align_final_erd.sql · 0008_walk_in_bookings.sql</p>
+  </section>
+
+  <section class="slide" data-title="Normalisasi dan harga historis" aria-labelledby="title-normalisasi" hidden>
+    <p class="topic">Sistem Basis Data</p>
+    <h2 id="title-normalisasi" tabindex="-1">Normalisasi dan harga historis</h2>
+    <p class="intro">Film, jadwal, dan tiket menyimpan fakta dengan fungsi yang berbeda. Relasi foreign key menyatukan data saat dibaca.</p>
+    <div class="two">
+      <div>
+        <div class="label-value"><span>Judul film</span><b>movies.title</b></div>
+        <div class="label-value"><span>Waktu dan harga dasar</span><b>showtimes.starts_at · base_price</b></div>
+        <div class="label-value"><span>Harga saat dipesan</span><b>tickets.ticket_price</b></div>
+      </div>
+      <div class="detail">
+        <h3>Satu fakta per entitas</h3>
+        <p>Setiap kursi pemesanan berada di satu baris tiket. Jadwal mengacu ke film tanpa menyalin judulnya. Harga tiket disalin dari harga jadwal saat reservasi agar nominal historis tetap tersimpan.</p>
+      </div>
+    </div>
+    <p class="source">Acuan skema dan kode · migrations/0004_align_final_erd.sql · modules/bookings/service.py</p>
+  </section>
+
+  <section class="slide" data-title="Simulasi pemesanan dan pembayaran" aria-labelledby="title-5" hidden>
+    <p class="topic">Sistem Basis Data</p>
+    <h2 id="title-5" tabindex="-1">Simulasi pemesanan dan pembayaran</h2>
+    <p class="intro">Pilih satu kursi untuk pelanggan umum. Coba konflik kursi, bayar gagal lalu ulangi, atau akhiri reservasi sebelum lunas.</p>
+    <div class="two demo-layout">
+      <div class="demo-venue">
+        <p class="eyebrow">STUDIO 01 · JADWAL 19.30</p>
+        <div class="demo-seats" id="demo-seats" role="group" aria-label="Kursi jadwal pukul 19.30"></div>
+        <p class="demo-summary" id="demo-seat-summary" aria-live="polite">Belum ada kursi dipilih.</p>
+        <div class="demo-controls">
+          <button class="primary" type="button" id="demo-reserve">Reservasi</button>
+          <button class="quiet" type="button" id="demo-conflict">Picu konflik kursi</button>
+          <button class="quiet" type="button" id="demo-reset">Ulangi simulasi</button>
+        </div>
+      </div>
+      <div>
+        <div class="sim" aria-live="polite">
+          <div><small>Booking</small><b id="booking-state">—</b></div>
+          <div><small>Tiket</small><b id="ticket-state">—</b></div>
+        </div>
+        <div class="detail demo-result" aria-live="polite"><h3 id="transaction-title">Pilih kursi</h3><p id="transaction-detail">Kursi A4 sudah terisi. Kursi yang tersedia bisa dipilih.</p></div>
+        <div class="demo-controls" aria-label="Aksi reservasi">
+          <button class="primary" type="button" id="demo-pay">Bayar sukses</button>
+          <button class="quiet" type="button" id="demo-fail">Bayar gagal</button>
+          <button class="quiet" type="button" id="demo-expire">Kedaluwarsa</button>
+          <button class="quiet" type="button" id="demo-cancel">Batalkan</button>
+        </div>
+      </div>
+    </div>
+    <p class="source">Diagram · User_Flow_Pemesanan_Tiket_Bioskop.drawio · Simulasi memakai data contoh di browser.</p>
+  </section>
+
+  <section class="slide" data-title="Tampilan GUI aplikasi" aria-labelledby="title-gui-gallery" hidden>
+    <p class="topic">Bukti implementasi</p>
+    <h2 id="title-gui-gallery" tabindex="-1">Tampilan GUI aplikasi</h2>
+    <div class="tabs media-actions" id="gui-picker" role="group" aria-label="Pilih tangkapan layar GUI">
+      <button class="chip" type="button" data-key="login">Login</button>
+      <button class="chip" type="button" data-key="checkout">Jual tiket</button>
+      <button class="chip" type="button" data-key="payment">Pembayaran</button>
+      <button class="chip" type="button" data-key="admin">Admin operasional</button>
+      <button class="chip" type="button" data-key="report">Laporan manajer</button>
+    </div>
+    <div class="media-grid" id="gui-gallery">
+      <figure class="media-frame">
+        <button class="media-open" type="button" data-media-open aria-label="Perbesar tangkapan layar"><img data-media-image alt="Tangkapan layar GUI" width="1200" height="690"></button>
+        <figcaption>Klik untuk melihat tangkapan layar utuh.</figcaption>
+      </figure>
+      <div class="detail media-notes" aria-live="polite">
+        <h3 data-media-title>Jual tiket pelanggan umum</h3><p data-media-detail></p>
+        <small class="source" data-media-source></small>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-title="Jejak COMMIT dan ROLLBACK" aria-labelledby="title-sql-trace" hidden>
+    <p class="topic">Sistem Basis Data</p>
+    <h2 id="title-sql-trace" tabindex="-1">Jejak COMMIT dan ROLLBACK</h2>
+    <p class="intro">Ikuti batas transaksi reservasi dan pembayaran. Bandingkan hasil saat setiap operasi valid dengan saat constraint menolak perubahan.</p>
+    <div class="trace" id="sql-trace" data-motion-mode="step">
+      <div class="trace-switch"><label for="sql-route">Skenario</label>
+        <select id="sql-route" data-trace-route>
+          <option value="reserve-ok">Reservasi · COMMIT</option>
+          <option value="reserve-reject">Reservasi · ROLLBACK</option>
+          <option value="pay-ok">Pembayaran · COMMIT</option>
+          <option value="pay-reject">Pembayaran · ROLLBACK</option>
+        </select>
+      </div>
+      <ol class="trace-track" data-trace-track>
+        <li><strong>BEGIN</strong></li><li><strong>INSERT booking</strong></li>
+        <li><strong>INSERT tiket</strong></li><li><strong>COMMIT</strong></li>
+      </ol>
+      <div class="detail trace-detail" data-trace-detail aria-live="polite">
+        <h3 data-trace-title>BEGIN</h3><p data-trace-text>BookingService membuka satu transaksi reservasi.</p>
+      </div>
+      <div class="trace-controls">
+        <span class="trace-count" data-trace-count></span>
+        <button type="button" class="quiet" data-trace-reset>Ulangi</button>
+        <button type="button" class="quiet" data-trace-prev>Sebelumnya</button>
+        <button type="button" class="primary" data-trace-play>Putar</button>
+        <button type="button" class="quiet" data-trace-next>Berikutnya</button>
+      </div>
+    </div>
+    <p class="source">Diagram · Transaction_Flow_ACID_Ticketing_Bioskop.drawio · Kegagalan pembayaran tercatat berbeda dari kegagalan transaksi SQL.</p>
+  </section>
+
+  <section class="slide" data-title="ACID pada penjualan tiket" aria-labelledby="title-6" hidden>
+    <p class="topic">Sistem Basis Data</p>
+    <h2 id="title-6" tabindex="-1">ACID pada penjualan tiket</h2>
+    <p class="intro">Contoh di setiap prinsip diambil dari reservasi, pembayaran, dan penerbitan tiket.</p>
+    <div class="tabs" id="acid" role="group" aria-label="Pilih prinsip ACID">
+      <button class="chip" type="button" data-key="atomic">Atomicity</button>
+      <button class="chip" type="button" data-key="consistent">Consistency</button>
+      <button class="chip" type="button" data-key="isolated">Isolation</button>
+      <button class="chip" type="button" data-key="durable">Durability</button>
+    </div>
+    <div class="two">
+      <div class="detail" aria-live="polite"><h3 id="acid-title"></h3><p id="acid-detail"></p></div>
+      <pre class="code" id="acid-code" tabindex="0"></pre>
+    </div>
+    <p class="source">Acuan kode · database/connection.py · modules/bookings/service.py · migrations/0006_payment_guard_update_lock.sql</p>
+  </section>
+
+  <section class="slide" data-title="Arsitektur aplikasi Python" aria-labelledby="title-7" hidden>
+    <p class="topic">Object-Oriented Programming</p>
+    <h2 id="title-7" tabindex="-1">Arsitektur aplikasi Python</h2>
+    <p class="intro">Satu alur bisnis dapat dipanggil dari Tkinter dan CLI. Pilih lapisan untuk melihat pembagian tanggung jawabnya.</p>
+    <div class="flow" id="layers" role="group" aria-label="Pilih lapisan">
+      <button class="chip" type="button" data-key="ui">GUI &amp; CLI</button><span aria-hidden="true">→</span>
+      <button class="chip" type="button" data-key="service">Service</button><span aria-hidden="true">→</span>
+      <button class="chip" type="button" data-key="repo">Repository</button><span aria-hidden="true">→</span>
+      <button class="chip" type="button" data-key="db">Database</button>
+    </div>
+    <div class="two">
+      <div class="detail" aria-live="polite"><h3 id="layer-title"></h3><p id="layer-detail"></p></div>
+      <pre class="code" id="layer-code" tabindex="0"></pre>
+    </div>
+    <p class="source">Acuan kode · gui/pages/bookings.py · cli/commands.py · shared/service.py · shared/repository.py</p>
+  </section>
+
+  <section class="slide" data-title="Prinsip OOP di codebase" aria-labelledby="title-8" hidden>
+    <p class="topic">Object-Oriented Programming</p>
+    <h2 id="title-8" tabindex="-1">Prinsip OOP di codebase</h2>
+    <p class="intro">Siapa yang menahan A5, dan siapa yang menerbitkannya setelah pembayaran? Telusuri tanggung jawab kedua service.</p>
+    <div class="tabs" id="oop" role="group" aria-label="Pilih prinsip OOP">
+      <button class="chip" type="button" data-key="reservation">Reservasi A5</button>
+      <button class="chip" type="button" data-key="payment">Bayar A5</button>
+      <button class="chip" type="button" data-key="encapsulation">Enkapsulasi</button>
+      <button class="chip" type="button" data-key="abstraction">Abstraksi</button>
+      <button class="chip" type="button" data-key="inheritance">Pewarisan</button>
+      <button class="chip" type="button" data-key="polymorphism">Polimorfisme</button>
+      <button class="chip" type="button" data-key="composition">Komposisi</button>
+    </div>
+    <div class="two">
+      <pre class="code" id="oop-code" tabindex="0"></pre>
+      <div class="detail" aria-live="polite"><h3 id="oop-title"></h3><p id="oop-detail"></p></div>
+    </div>
+    <p class="source">Acuan kode · shared/repository.py · shared/service.py · modules/bookings/service.py · modules/payments/service.py</p>
+  </section>
+
+  <section class="slide" data-title="Kapasitas historis dan okupansi" aria-labelledby="title-9" hidden>
+    <p class="topic">Studi kasus Sistem Basis Data &amp; OOP</p>
+    <h2 id="title-9" tabindex="-1">Kapasitas historis dan okupansi</h2>
+    <p class="intro">Contoh simulasi dua tiket terjual. Geser jumlah kursi hari ini untuk melihat dampaknya pada dua jadwal.</p>
+    <div class="two">
+      <div>
+        <label for="capacity">Kursi aktif hari ini <strong id="capacity-value">9</strong></label>
+        <input class="bar" id="capacity" type="range" min="2" max="14" value="9">
+        <p class="callout"><code>studio_capacity_changes</code> mencatat kapasitas awal dan perubahan kursi aktif. Repository menghitung kapasitas pada waktu mulai tayang.</p>
+      </div>
+      <div class="detail">
+        <div class="label-value"><span>Jadwal historis · 9 kursi saat mulai</span><b id="past-ratio">22,22%</b></div>
+        <div class="label-value"><span>Jadwal mendatang · kapasitas saat ini</span><b id="future-ratio" aria-live="polite">22,22%</b></div>
+        <div class="label-value"><span>Jadwal sebelum pencatatan</span><b>Tidak diketahui</b></div>
+      </div>
+    </div>
+    <p class="source">Acuan kode · migrations/0010_studio_capacity_history.sql · modules/reports/repository.py</p>
+  </section>
+
+  <section class="slide" data-title="Bukti pengujian proyek" aria-labelledby="title-qa" hidden>
+    <p class="topic">Validasi implementasi</p>
+    <h2 id="title-qa" tabindex="-1">Bukti pengujian proyek</h2>
+    <p class="intro">Hasil di bawah diambil dari aplikasi Tkinter dan PostgreSQL pada basis data uji dengan migration 0001–0010.</p>
+    <div class="evidence-grid">
+      <div class="evidence-card"><span>Perebutan satu kursi</span><strong>1 diterima · 1 ditolak</strong><p>Dua transaksi meminta kursi yang sama pada jadwal yang sama.</p></div>
+      <div class="evidence-card"><span>Pembayaran ulang</span><strong>FAILED → SUCCESS</strong><p>Percobaan pada booking yang sama berakhir dengan status PAID dan dua tiket ISSUED.</p></div>
+      <div class="evidence-card"><span>Laporan manajer</span><strong>5,00%</strong><p>Dua tiket terjual dari 40 kursi. Nilai cocok dengan tampilan okupansi.</p></div>
+    </div>
+    <p class="source">Bukti basis data · Dua status pembayaran, dua tiket terbit, dan satu catatan audit pembuatan booking terverifikasi.</p>
+    <div class="media-links"><a class="quiet download" href="assets/bukti-uji.txt" download>Unduh hasil uji</a></div>
+  </section>
+
+  <section class="slide" data-title="Kuis singkat" aria-labelledby="title-10" hidden>
+    <p class="topic">Diskusi kelas</p>
+    <h2 id="title-10" tabindex="-1">Kuis singkat</h2>
+    <div class="two">
+      <div>
+        <p class="counter" id="quiz-count"></p>
+        <h3 id="question"></h3>
+        <div class="choices" id="choices" role="group" aria-label="Pilih jawaban"></div>
+      </div>
+      <div class="detail quiz-stub">
+        <p id="quiz-result" class="quiz-result" role="status">Pilih satu jawaban untuk melihat pembahasan.</p>
+        <button class="quiet" type="button" id="next-question">Soal berikutnya</button>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="nav-group"><span class="counter" id="count" aria-live="polite"></span><span class="active-name" id="active-name"></span></div>
+  <div class="nav-group">
+    <span class="shortcut" aria-hidden="true">← → untuk navigasi</span>
+    <button class="nav" type="button" id="prev" aria-label="Slide sebelumnya">←</button>
+    <button class="nav" type="button" id="next" aria-label="Slide berikutnya">→</button>
+  </div>
+</footer>
+<div class="progress" id="progress" aria-hidden="true"></div>
+</div>
+<dialog id="menu" aria-labelledby="menu-title">
+  <div class="actions"><h2 id="menu-title">Daftar slide</h2><form method="dialog"><button class="quiet" type="submit">Tutup</button></form></div>
+  <div class="toc" id="toc"></div>
+</dialog>
+<dialog class="media-focus" id="media-dialog" aria-labelledby="media-dialog-title">
+  <div class="actions">
+    <h2 id="media-dialog-title">Pratinjau</h2>
+    <a class="quiet download" id="media-original" href="#" target="_blank" rel="noopener">Buka ukuran asli</a>
+    <form method="dialog"><button class="quiet" type="submit">Tutup</button></form>
+  </div>
+  <img id="media-expanded" alt="">
+</dialog>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const put = (id, text) => { byId(id).textContent = text; };
+
+function buttons(group, data, first, render) {
+  const root = byId(group);
+  function select(key) {
+    root.querySelectorAll("button[data-key]").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.key === key));
+    });
+    render(data[key], key);
+  }
+  root.addEventListener("click", event => {
+    const button = event.target.closest("button[data-key]");
+    if (button) select(button.dataset.key);
+  });
+  select(first);
+}
+
+for (let index = 0; index < 40; index += 1) {
+  const seat = document.createElement("i");
+  if (index === 4) seat.className = "active";
+  byId("cover-seats").append(seat);
+}
+
+buttons("roles", {
+  cashier: ["Petugas / Kasir",
+    "Kasir memulai dari film dan jadwal. Pelanggan terdaftar dapat ditautkan ke booking.",
+    ["Kelola kontak pelanggan", "Cek denah kursi dan buat reservasi", "Proses pembayaran, ulangi percobaan gagal, atau batalkan reservasi"]],
+  admin: ["Admin Operasional",
+    "Admin mengelola katalog dan jadwal. Jadwal dengan booking lunas tidak dapat dibatalkan.",
+    ["Kelola bioskop, studio, dan kursi", "Kelola katalog film, jadwal, dan harga", "Tinjau booking dan proses reservasi kedaluwarsa"]],
+  manager: ["Manajer",
+    "Manajer melihat ringkasan transaksi melalui laporan agregat.",
+    ["Lihat pendapatan harian", "Lihat tiket per film dan okupansi", "Lihat rasio keberhasilan pembayaran"]]
+}, "cashier", ([title, detail, actions]) => {
+  put("role-title", title);
+  put("role-description", detail);
+  byId("role-actions").replaceChildren(...actions.map(action => {
+    const item = document.createElement("li");
+    const marker = document.createElement("span");
+    marker.setAttribute("aria-hidden", "true");
+    marker.textContent = "→";
+    item.append(marker, action);
+    return item;
+  }));
+});
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const params = new URLSearchParams(location.search);
+const exportMode = params.get("export") === "1";
+const staticMotion = exportMode || params.get("motion") === "static";
+document.documentElement.classList.toggle("static-motion", staticMotion);
+document.documentElement.classList.toggle("export-mode", exportMode);
+const tracePlayers = [];
+function highlightChange(element) {
+  if (staticMotion || reducedMotion.matches) return;
+  element.getAnimations().forEach(animation => animation.cancel());
+  element.animate([{opacity:.55}, {opacity:1}], {duration:260,easing:"ease-out"});
+}
+
+const mediaDialog = byId("media-dialog");
+function connectGallery(picker, gallery, imagePrefix, data, initial) {
+  const root = byId(gallery);
+  const image = root.querySelector("[data-media-image]");
+  const titleElement = root.querySelector("[data-media-title]");
+  const details = root.querySelector("[data-media-detail]");
+  const sourceElement = root.querySelector("[data-media-source]");
+  const focuses = {
+    erd:["Relasi transaksi", "Relasi booking dengan tiket, jadwal, dan pembayaran"],
+    checkout:["Kursi dan total", "Kursi B5 dan B6 pada contoh GUI dan ringkasan pesanan"],
+    payment:["Hasil pembayaran", "Status SUCCESS dan nomor tiket yang diterbitkan"],
+    report:["Hasil okupansi", "Kapasitas 40 kursi, dua tiket terjual, okupansi 5%"]
+  };
+  const focus = document.createElement("button");
+  focus.type = "button";
+  focus.className = "quiet focus-toggle";
+  root.querySelector(".media-notes").append(focus);
+  let original = "", previewUrl = "", selectedKey = "";
+  function setFocus(enabled) {
+    const item = focuses[selectedKey];
+    focus.hidden = !item;
+    focus.setAttribute("aria-pressed", String(enabled));
+    focus.textContent = enabled ? "Lihat keseluruhan" : (item ? "Sorot " + item[0].toLowerCase() : "");
+    root.querySelector("figure").dataset.focus = String(enabled);
+    image.src = enabled ? "assets/focus-" + selectedKey + ".webp" : previewUrl;
+    image.alt = enabled ? item[1] : titleElement.textContent;
+  }
+  focus.addEventListener("click", () => setFocus(focus.getAttribute("aria-pressed") !== "true"));
+  root.querySelector("[data-media-open]").addEventListener("click", () => {
+    put("media-dialog-title", titleElement.textContent);
+    byId("media-expanded").src = original;
+    byId("media-expanded").alt = titleElement.textContent;
+    byId("media-original").href = original;
+    mediaDialog.showModal();
+  });
+  buttons(picker, data, initial, ([title, notes, source, preview], key) => {
+    original = "assets/" + imagePrefix + key + ".png";
+    selectedKey = key;
+    previewUrl = imagePrefix === "diagram-" ? "assets/preview-diagram-" + key + ".webp" :
+      preview ? "assets/" + preview : original;
+    titleElement.textContent = title;
+    details.textContent = notes;
+    sourceElement.textContent = source;
+    setFocus(false);
+    highlightChange(root);
+  });
+}
+
+connectGallery("diagram-picker", "diagram-gallery", "diagram-", {
+  application: ["Application Flow", "Diagram memetakan pembukaan koneksi, penanganan koneksi gagal, dan alur service → repository → PostgreSQL.", "Sumber · Application_Flow_Ticketing_Bioskop.drawio"],
+  "use-case": ["Diagram Use Case", "Tiga aktor pada desain proyek adalah kasir, admin operasional, dan manajer. Relasi include menandai validasi serta penyimpanan yang menjadi bagian dari pemesanan.", "Sumber · Use_Case_Diagram_Ticketing_Bioskop.drawio"],
+  erd: ["ERD final proyek", "ERD memuat tabel inti, primary key, foreign key, dan hubungan antartabel. Migration 0008 menambahkan dukungan pelanggan umum dengan customer_id opsional.", "Sumber · ERD_Final_Sistem_Ticketing_Bioskop.drawio"],
+  "user-flow": ["User Flow Pemesanan", "Ikuti jalur pemilihan kursi, keputusan reservasi, dan pengulangan pembayaran. Pada aplikasi saat ini kasir juga dapat menjual tiket kepada pelanggan umum.", "Sumber · User_Flow_Pemesanan_Tiket_Bioskop.drawio"],
+  acid: ["Transaction Flow ACID", "Dua jalur menunjukkan batas transaksi reservasi dan transaksi pembayaran. Percabangan pada desain memperlihatkan hasil COMMIT serta ROLLBACK.", "Sumber · Transaction_Flow_ACID_Ticketing_Bioskop.drawio"]
+}, "application");
+
+connectGallery("gui-picker", "gui-gallery", "gui-", {
+  login: ["Login staf", "Akun staf masuk ke GUI Tkinter. Menu yang muncul mengikuti izin kasir, admin operasional, atau manajer.", "Tangkapan layar GUI · Aplikasi pada basis data uji", "gui-preview-login.png"],
+  checkout: ["Jual tiket pelanggan umum", "Pada transaksi uji GUI ini, kasir memilih B5 dan B6. Ringkasan menampilkan dua kursi dengan total Rp90.000.", "Tangkapan layar GUI · Dialog Jual Tiket"],
+  payment: ["Pembayaran sukses dan penerbitan tiket", "Contoh ini memakai reservasi yang sama setelah percobaan pertama gagal. Percobaan berikutnya berhasil dan dua tiket diterbitkan.", "Tangkapan layar GUI · Dialog simulasi pembayaran", "gui-preview-payment.png"],
+  admin: ["Pengelolaan bioskop dan studio", "Admin operasional dapat meninjau cabang, studio, serta denah kursi yang dipakai untuk validasi jadwal dan reservasi.", "Tangkapan layar GUI · Bioskop & Studio"],
+  report: ["Laporan okupansi manajer", "Hasil uji memperlihatkan dua tiket terjual dari kapasitas 40 kursi, menghasilkan okupansi 5,00%.", "Tangkapan layar GUI · Laporan Okupansi", "gui-preview-report.png"]
+}, "checkout");
+
+function createTrace(id, routes) {
+  const element = byId(id);
+  const find = attr => element.querySelector("[data-trace-" + attr + "]");
+  const select = find("route");
+  const track = find("track");
+  const play = find("play");
+  const next = find("next");
+  const prev = find("prev");
+  const reset = find("reset");
+  const count = find("count");
+  let steps = [];
+  let nodes = [];
+  let current = 0;
+  let timer = null;
+  let opening = null;
+
+  function render(animate = true) {
+    const [phase, title, detail] = steps[current];
+    nodes.forEach((node, index) => {
+      if (index === current) node.setAttribute("aria-current", "step");
+      else node.removeAttribute("aria-current");
+      node.dataset.done = String(index < current);
+    });
+    find("title").textContent = title;
+    find("text").textContent = detail;
+    count.textContent = "Langkah " + (current + 1) + " / " + steps.length + " · " + phase;
+    prev.disabled = current === 0;
+    next.disabled = current === steps.length - 1;
+    if (animate) highlightChange(find("detail"));
+  }
+
+  function pause() {
+    if (opening !== null) clearTimeout(opening);
+    if (timer !== null) clearInterval(timer);
+    opening = null;
+    timer = null;
+    element.removeAttribute("data-playing");
+    play.textContent = current === steps.length - 1 ? "Putar ulang" : "Putar";
+  }
+
+  function setRoute() {
+    pause();
+    steps = routes[select.value];
+    current = 0;
+    nodes = steps.map(([phase, label, _detail, outcome]) => {
+      const item = document.createElement("li");
+      const subtitle = document.createElement("small");
+      const title = document.createElement("strong");
+      subtitle.textContent = phase;
+      title.textContent = label;
+      if (outcome) item.dataset.outcome = outcome;
+      item.append(subtitle, title);
+      return item;
+    });
+    track.replaceChildren(...nodes);
+    pause();
+    render(false);
+  }
+
+  function move(index) {
+    pause();
+    current = index;
+    render();
+    pause();
+  }
+
+  function start() {
+    pause();
+    if (current === steps.length - 1) {
+      current = 0;
+      render();
+    }
+    play.textContent = "Jeda";
+    element.dataset.playing = "true";
+    timer = setInterval(() => {
+      current += 1;
+      render();
+      if (current === steps.length - 1) pause();
+    }, 1600);
+  }
+
+  function autoplay() {
+    pause();
+    current = 0;
+    render(false);
+    if (staticMotion || reducedMotion.matches) return;
+    opening = setTimeout(start, 280);
+  }
+
+  select.addEventListener("change", setRoute);
+  reset.addEventListener("click", () => move(0));
+  prev.addEventListener("click", () => move(current - 1));
+  next.addEventListener("click", () => move(current + 1));
+  play.addEventListener("click", () => {
+    if (timer !== null) pause();
+    else start();
+  });
+  function syncMotion() {
+    play.hidden = staticMotion || reducedMotion.matches;
+    if (play.hidden) pause();
+  }
+  reducedMotion.addEventListener("change", syncMotion);
+  setRoute();
+  syncMotion();
+  tracePlayers.push({element, pause, autoplay});
+}
+
+createTrace("app-trace", {
+  connected: [
+    ["GUI / CLI", "Muat pengaturan", "Entry point membaca konfigurasi database dan menerima input pengguna."],
+    ["Database", "Buka koneksi", "Lapisan Database membuka koneksi PostgreSQL. Operasi yang memerlukan izin juga memeriksa sesi staf."],
+    ["Service", "Jalankan operasi", "Service memvalidasi input. Repository menjalankan SQL berparameter dan mengembalikan hasil ke service."],
+    ["GUI / CLI", "Kembalikan hasil", "Hasil ditampilkan di Tkinter atau dicetak sebagai JSON di CLI."]
+  ],
+  disconnected: [
+    ["GUI / CLI", "Muat pengaturan", "Entry point membaca pengaturan koneksi yang tersedia."],
+    ["Database", "Buka koneksi", "Operasi mencoba membuat koneksi dengan konfigurasi yang sudah dimuat."],
+    ["Penanganan error", "Koneksi gagal", "Aplikasi menampilkan pesan gagal. Operasi repository belum berjalan.", "error"],
+    ["Operator", "Periksa dan ulangi", "Perbaiki pengaturan atau jalankan PostgreSQL, lalu ulangi operasi."]
+  ]
+});
+
+createTrace("sql-trace", {
+  "reserve-ok": [
+    ["BookingService", "BEGIN", "Service membuka transaksi, lalu memeriksa jadwal, harga, dan ketersediaan kursi."],
+    ["BookingRepository", "INSERT booking", "Booking PENDING dibuat dengan kode dan batas waktu."],
+    ["TicketRepository", "INSERT tiket", "Tiket RESERVED ditulis untuk setiap kursi. Index unik memeriksa konflik kursi."],
+    ["PostgreSQL", "COMMIT", "Booking dan tiket tersimpan bersama. Kode booking bisa dipakai untuk melanjutkan pembayaran."]
+  ],
+  "reserve-reject": [
+    ["BookingService", "BEGIN", "Simulasi kondisi saat dua transaksi mencoba memakai kursi yang sama."],
+    ["BookingRepository", "INSERT booking", "Booking PENDING masih berada di transaksi yang belum di-commit."],
+    ["PostgreSQL", "INSERT ditolak", "Index unik parsial menolak tiket jika transaksi lain sudah memegang pasangan jadwal dan kursi tersebut.", "error"],
+    ["PostgreSQL", "ROLLBACK", "Booking dan tiket baru dibatalkan bersama. Reservasi yang sudah sah tetap tercatat.", "error"]
+  ],
+  "pay-ok": [
+    ["PaymentService", "BEGIN + lock", "Ambil kunci yang diperlukan. Pastikan booking masih PENDING dan belum kedaluwarsa."],
+    ["PaymentRepository", "INSERT payment", "Pembayaran SUCCESS dicatat setelah jumlahnya cocok dengan total booking."],
+    ["BookingService", "UPDATE status", "Booking menjadi PAID dan tiket menjadi ISSUED dalam transaksi yang sama."],
+    ["PostgreSQL", "COMMIT", "Pembayaran, status booking, dan tiket terbit tersimpan bersama."]
+  ],
+  "pay-reject": [
+    ["PaymentService", "BEGIN + lock", "Simulasi kegagalan database pada transaksi yang memproses pembayaran."],
+    ["PaymentRepository", "INSERT payment", "Pembayaran SUCCESS ditulis di transaksi yang masih terbuka."],
+    ["PostgreSQL", "UPDATE gagal", "Contoh ilustratif. Operasi penerbitan tiket gagal setelah baris pembayaran dibuat.", "error"],
+    ["PostgreSQL", "ROLLBACK", "Baris pembayaran baru dibatalkan. Booking tetap PENDING dan tiket tetap RESERVED.", "error"]
+  ]
+});
+
+const entities = {
+  cinemas: "PK cinema_id. Menyimpan cabang bioskop. Satu bioskop dapat memiliki beberapa studio.",
+  studios: "PK studio_id · FK cinema_id. Setiap studio berada di satu bioskop dan memiliki denah kursi sendiri.",
+  seats: "PK seat_id · FK studio_id. Kursi adalah objek fisik studio dan dapat dipakai pada jadwal yang berbeda.",
+  movies: "PK movie_id. Detail film disimpan sekali dan dirujuk oleh jadwal tayang.",
+  showtimes: "PK showtime_id · FK movie_id, studio_id. Menghubungkan film, tempat, rentang waktu, dan harga dasar.",
+  customers: "PK customer_id. Pelanggan terdaftar dapat memiliki profil dan beberapa riwayat pemesanan.",
+  profile: "PK profile_id · FK customer_id unik. Setiap pelanggan dapat memiliki paling banyak satu profil.",
+  bookings: "PK booking_id · FK customer_id opsional. Menyimpan kode, total, status, dan batas waktu reservasi. Service membuat satu sampai sepuluh tiket per booking.",
+  tickets: "PK ticket_id · FK booking_id, seat_id, showtime_id. Menghubungkan satu kursi pada satu jadwal dengan booking dan harga tiketnya.",
+  payments: "PK payment_id · FK booking_id. Menyimpan percobaan pembayaran. Satu booking hanya boleh memiliki satu percobaan sukses."
+};
+const edges = [
+  ["cinemas", "1 — 0..N", "studios"],
+  ["studios", "1 — 0..N", "seats"],
+  ["studios", "1 — 0..N", "showtimes"],
+  ["movies", "1 — 0..N", "showtimes"],
+  ["customers", "1 — 0..1", "profile"],
+  ["customers", "0..1 — 0..N", "bookings"],
+  ["bookings", "1 — 0..N", "tickets"],
+  ["bookings", "1 — 0..N", "payments"],
+  ["showtimes", "1 — 0..N", "tickets"],
+  ["seats", "1 — 0..N", "tickets"]
+];
+function entityButton(name) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "chip";
+  button.dataset.key = name;
+  button.textContent = name;
+  return button;
+}
+for (const [left, relation, right] of edges) {
+  const row = document.createElement("div");
+  row.className = "relation";
+  const label = document.createElement("small");
+  label.textContent = relation;
+  row.append(entityButton(left), label, entityButton(right));
+  byId("erd").append(row);
+}
+buttons("erd", entities, "tickets", (detail, name) => {
+  put("entity-name", name);
+  put("entity-detail", detail);
+  byId("erd").querySelectorAll(".relation").forEach(row => {
+    row.classList.toggle("is-linked", Array.from(row.querySelectorAll("button")).some(button => button.dataset.key === name));
+  });
+  highlightChange(byId("entity-detail"));
+});
+
+buttons("constraints", {
+  seat: ["Satu kursi aktif per jadwal", "Index unik parsial memakai pasangan showtime_id dan seat_id. Kursi dapat dipesan lagi setelah tiket lama berstatus EXPIRED atau CANCELLED.", "CREATE UNIQUE INDEX uq_tickets_active_showtime_seat\nON tickets (showtime_id, seat_id)\nWHERE status IN ('RESERVED', 'ISSUED');"],
+  payment: ["Satu pembayaran sukses per booking", "Percobaan gagal tetap disimpan. Index unik hanya mencakup baris yang berstatus SUCCESS sehingga riwayat percobaan tetap lengkap.", "CREATE UNIQUE INDEX uq_payments_success_booking\nON payments (booking_id)\nWHERE status = 'SUCCESS';"],
+  schedule: ["Rentang tayang di satu studio", "Exclusion constraint GiST menolak jadwal yang waktunya tumpang tindih pada studio yang sama, kecuali jadwal yang sudah dibatalkan. Rentang [mulai, akhir) memungkinkan jadwal berikutnya mulai tepat saat jadwal sebelumnya berakhir.", "EXCLUDE USING gist (\n  numrange(studio_id::numeric, studio_id::numeric, '[]') WITH &&,\n  tstzrange(starts_at, ends_at, '[)') WITH &&\n) WHERE (status <> 'CANCELLED');"],
+  guest: ["Pelanggan umum di loket", "Foreign key tetap memvalidasi pelanggan terdaftar saat customer_id diisi. Nilai NULL mewakili transaksi pelanggan umum.", "ALTER TABLE bookings\nALTER COLUMN customer_id DROP NOT NULL;"]
+}, "seat", ([title, detail, code]) => {
+  put("constraint-title", title);
+  put("constraint-detail", detail);
+  put("constraint-code", code);
+});
+
+function buildBookingDemo() {
+  const labels = ["A1", "A2", "A3", "A4", "A5", "A6", "B1", "B2", "B3", "B4", "B5", "B6"];
+  const occupied = new Set(["A4"]);
+  const seats = byId("demo-seats");
+  let stage = "picking";
+  let selected = null;
+  let attempts = 0;
+  const buttonsBySeat = new Map();
+  const actions = ["reserve", "conflict", "pay", "fail", "expire", "cancel"];
+
+  for (const label of labels) {
+    const seat = document.createElement("button");
+    seat.type = "button";
+    seat.className = "demo-seat";
+    seat.textContent = label;
+    seat.addEventListener("click", () => {
+      selected = selected === label ? null : label;
+      render(selected ? "Kursi dipilih" : "Pilih kursi", selected ?
+        "Gunakan Reservasi untuk menahan kursi " + selected + "." :
+        "Pilih salah satu kursi yang tersedia.");
+    });
+    buttonsBySeat.set(label, seat);
+    seats.append(seat);
+  }
+
+  function render(title, detail) {
+    const picking = stage === "picking";
+    const pending = stage === "pending";
+    const paid = stage === "paid";
+    const stateLabels = {available:"tersedia", occupied:"terisi", held:"ditahan", issued:"tiket terbit"};
+    for (const [label, seat] of buttonsBySeat) {
+      let state = occupied.has(label) ? "occupied" : "available";
+      if (label === selected && pending) state = "held";
+      if (label === selected && paid) state = "issued";
+      seat.dataset.state = state;
+      seat.disabled = !picking || state === "occupied";
+      seat.setAttribute("aria-pressed", String(picking && label === selected));
+      const accessibility = "Kursi " + label + " · " + stateLabels[state];
+      seat.setAttribute("aria-label", accessibility);
+      seat.title = accessibility;
+    }
+    for (const action of actions) {
+      byId("demo-" + action).disabled = (action === "reserve" || action === "conflict") ?
+        !picking || !selected : !pending;
+    }
+    const summary = selected ? "Kursi " + selected : "Belum ada kursi dipilih";
+    put("demo-seat-summary", summary + " · Percobaan pembayaran " + attempts);
+    put("booking-state", picking ? "—" : stage.toUpperCase());
+    put("ticket-state", picking ? "—" : pending ? "RESERVED" : paid ? "ISSUED" : stage.toUpperCase());
+    put("transaction-title", title);
+    put("transaction-detail", detail);
+    highlightChange(byId("transaction-detail"));
+  }
+
+  byId("demo-reserve").addEventListener("click", () => {
+    stage = "pending";
+    render("Kursi ditahan", "Booking PENDING dan tiket RESERVED tersimpan bersama. Coba salah satu hasil pembayaran.");
+  });
+  byId("demo-conflict").addEventListener("click", () => {
+    const conflicted = selected;
+    occupied.add(conflicted);
+    selected = null;
+    render("Kursi diambil transaksi lain", "Reservasi baru untuk kursi " + conflicted +
+      " ditolak. Pilih kursi lain untuk mencoba lagi.");
+  });
+  byId("demo-fail").addEventListener("click", () => {
+    attempts += 1;
+    render("Pembayaran gagal", "Percobaan FAILED tercatat. Booking tetap PENDING dan kasir bisa mencoba lagi selama reservasi aktif.");
+  });
+  byId("demo-pay").addEventListener("click", () => {
+    attempts += 1;
+    stage = "paid";
+    render("Tiket diterbitkan", "Pembayaran SUCCESS, booking PAID, dan tiket ISSUED tersimpan secara atomik.");
+  });
+  byId("demo-expire").addEventListener("click", () => {
+    stage = "expired";
+    render("Reservasi kedaluwarsa", "Pembayaran ditolak setelah batas waktu. Kursi dapat dipesan kembali.");
+  });
+  byId("demo-cancel").addEventListener("click", () => {
+    stage = "cancelled";
+    render("Reservasi dibatalkan", "Booking dan tiket berubah menjadi CANCELLED. Kursi kembali tersedia.");
+  });
+  byId("demo-reset").addEventListener("click", () => {
+    occupied.clear();
+    occupied.add("A4");
+    stage = "picking";
+    selected = null;
+    attempts = 0;
+    render("Pilih kursi", "Kursi A4 sudah terisi. Kursi yang tersedia bisa dipilih.");
+  });
+  render("Pilih kursi", "Kursi A4 sudah terisi. Kursi yang tersedia bisa dipilih.");
+}
+
+buildBookingDemo();
+
+buttons("acid", {
+  atomic: ["Atomicity", "Pembayaran sukses, perubahan status booking, dan penerbitan tiket disimpan bersama. Jika operasi dalam transaksi gagal, PostgreSQL dapat melakukan rollback.", "with database.transaction(Permission.PAYMENT):\n    # Simpan pembayaran\n    # Ubah booking menjadi PAID\n    # Terbitkan tiket"],
+  consistent: ["Consistency", "Foreign key, constraint, dan trigger menjaga relasi yang valid. Trigger juga memeriksa nominal pembayaran terhadap total booking.", "payments.booking_id → bookings.booking_id\npayments.amount = bookings.total_amount\n"],
+  isolated: ["Isolation", "Row lock membantu mengurutkan perubahan yang bersaing. Index unik parsial menjadi pengaman tambahan untuk satu kursi aktif pada satu jadwal.", "Kasir A → Booking kursi A5\nKasir B → Booking kursi A5\nPostgreSQL → maksimal satu tiket aktif"],
+  durable: ["Durability", "Setelah commit berhasil, perubahan transaksi menjadi data persisten PostgreSQL. Riwayat pembayaran dan tiket dapat dibaca kembali.", "COMMIT;\n-- Riwayat transaksi bisa dibaca kembali."]
+}, "atomic", ([title, detail, code]) => {
+  put("acid-title", title);
+  put("acid-detail", detail);
+  put("acid-code", code);
+});
+
+buttons("layers", {
+  ui: ["GUI dan CLI", "Tkinter menangani tampilan dan aksi kasir. CLI memproses argumen. Keduanya memanggil service yang sama untuk membuat reservasi.", "BookingService(database).create_reservation(\n    customer_id=None,\n    showtime_id=42,\n    seat_ids=[15, 16],\n)"],
+  service: ["Service", "BookingService memvalidasi jadwal, kursi, harga, dan batas waktu. PaymentService mengoordinasikan pembayaran dan penerbitan tiket.", "BookingService.create_reservation(...)\nPaymentService.process_payment(...)"],
+  repo: ["Repository", "BookingRepository dan TicketRepository mengakses tabel melalui SQL berparameter. SQLRepository memetakan hasil query ke model.", "BookingRepository(connection)\nTicketRepository(connection)\nPaymentRepository(connection)"],
+  db: ["Koneksi PostgreSQL", "Database membuka koneksi, menyiapkan transaksi, dan memeriksa izin staf saat operasi memerlukannya.", "with database.transaction(\n    Permission.BOOKING_WRITE\n) as connection:\n    ..."]
+}, "service", ([title, detail, code]) => {
+  put("layer-title", title);
+  put("layer-detail", detail);
+  put("layer-code", code);
+});
+
+buttons("oop", {
+  reservation: ["BookingService", "Ketika kasir menyimpan A5, service memeriksa kursi aktif, membuat booking PENDING dan menulis tiket RESERVED dalam satu transaksi.", "booking_service.create_reservation(\n    customer_id=None,\n    showtime_id=jadwal.id,\n    seat_ids=[kursi_a5.id],\n)"],
+  payment: ["PaymentService", "Saat pembayaran berhasil, service mencatat SUCCESS dan meminta BookingService menerbitkan tiket dengan koneksi yang sama. Booking menjadi PAID dan tiket A5 menjadi ISSUED.", "payment_service.process_payment(\n    booking_id=booking.id,\n    amount=booking.total_amount,\n    payment_method=\"CASH\",\n)"],
+  encapsulation: ["Enkapsulasi", "Pemanggil memakai create_reservation(). Service menyatukan detail validasi, penguncian, dan penyimpanan. Model Booking memakai dataclass frozen untuk melindungi nilai hasil pembacaan dari perubahan biasa.", "@dataclass(frozen=True, kw_only=True)\nclass Booking(Record):\n    booking_id: int\n    customer_id: int | None"],
+  abstraction: ["Abstraksi", "Repository mendefinisikan kontrak baca get() dan list(). Pemanggil dapat memakai kontrak itu tanpa mengetahui SQL tiap fitur.", "class Repository(ABC, Generic[ModelT]):\n    @abstractmethod\n    def get(self, entity_id): ...\n\n    @abstractmethod\n    def list(self, *, limit, offset): ..."],
+  inheritance: ["Pewarisan", "BookingService mewarisi operasi list() dan get() dari ReadService. Aturan mutasi reservasi berada di BookingService.", "class BookingService(ReadService[Booking]):\n    repository_type = BookingRepository\n    read_permission = Permission.BOOKING_READ"],
+  polymorphism: ["Polimorfisme", "ReadService membuat repository sesuai repository_type pada subclass. Alur get() yang sama memilih model dan query yang sesuai untuk booking atau tiket.", "self.repository_type(connection).get(entity_id)\n# BookingService → BookingRepository\n# TicketService  → TicketRepository"],
+  composition: ["Komposisi", "BookingService menerima objek Database melalui konstruktor. Dalam satu transaksi, service memakai beberapa repository untuk menangani booking dan tiket melalui koneksi yang sama.", "service = BookingService(database)\n# Dalam satu transaksi:\nbooking_repo = BookingRepository(connection)\nticket_repo = TicketRepository(connection)"]
+}, "reservation", ([title, detail, code]) => {
+  put("oop-title", title);
+  put("oop-detail", detail);
+  put("oop-code", code);
+});
+
+const capacity = byId("capacity");
+function updateCapacity() {
+  const seats = capacity.valueAsNumber;
+  put("capacity-value", seats);
+  put("future-ratio", (2 / seats).toLocaleString("id-ID", {style:"percent", minimumFractionDigits:2, maximumFractionDigits:2}));
+}
+capacity.addEventListener("input", updateCapacity);
+updateCapacity();
+
+const quiz = [
+  {
+    question: "Pembayaran kasir pertama gagal. Kapan A5 bisa dijual kembali untuk jadwal yang sama?",
+    options: ["Begitu pembayaran berstatus FAILED", "Setelah reservasi dibatalkan atau kedaluwarsa dan jadwal masih bisa dijual", "Setelah kasir kedua memuat ulang denah"],
+    correct: 1,
+    explanation: "Percobaan FAILED tercatat dan A5 masih RESERVED. Pembatalan atau kedaluwarsa melepaskan kursi selama jadwal masih bisa dijual."
+  },
+  {
+    question: "Constraint apa yang memastikan satu kursi hanya punya satu tiket aktif pada jadwal yang sama?",
+    options: ["Foreign key booking_id", "Index unik parsial pada (showtime_id, seat_id)", "Primary key ticket_id"],
+    correct: 1,
+    explanation: "Index unik parsial memeriksa pasangan jadwal dan kursi untuk tiket RESERVED dan ISSUED."
+  },
+  {
+    question: "Di lapisan mana aturan harga dan status booking sebaiknya diperiksa sebelum pembayaran dicatat?",
+    options: ["Service", "Tampilan Tkinter", "Parser CLI"],
+    correct: 0,
+    explanation: "PaymentService menjalankan validasi yang berlaku sama untuk GUI dan CLI."
+  },
+  {
+    question: "Kapasitas saat mulai tayang adalah 9. Dua tiket terjual. Keesokan hari hanya 8 kursi aktif. Berapa okupansi jadwal lama?",
+    options: ["25,00%", "22,22%", "12,50%"],
+    correct: 1,
+    explanation: "Dua tiket dibagi sembilan kursi saat penayangan dimulai menghasilkan 22,22%."
+  }
+];
+let questionIndex = 0;
+function renderQuiz() {
+  const question = quiz[questionIndex];
+  put("quiz-count", "Soal " + (questionIndex + 1) + " dari " + quiz.length);
+  put("question", question.question);
+  put("quiz-result", "Pilih satu jawaban untuk melihat pembahasan.");
+  put("next-question", questionIndex === quiz.length - 1 ? "Ulangi kuis" : "Soal berikutnya");
+  const choices = byId("choices");
+  choices.replaceChildren();
+  question.options.forEach((label, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "chip";
+    button.setAttribute("aria-pressed", "false");
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      Array.from(choices.children).forEach(option => option.setAttribute("aria-pressed", String(option === button)));
+      put("quiz-result", (index === question.correct ? "Tepat. " : "Coba lagi. ") + question.explanation);
+    });
+    choices.append(button);
+  });
+}
+byId("next-question").addEventListener("click", () => {
+  questionIndex = (questionIndex + 1) % quiz.length;
+  renderQuiz();
+  byId("choices").firstElementChild.focus();
+});
+renderQuiz();
+
+const slides = Array.from(document.querySelectorAll(".slide"));
+const menu = byId("menu");
+let current = 0;
+let requested = 0;
+let activeTransition = null;
+for (const [index, slide] of slides.entries()) {
+  const entry = document.createElement("button");
+  entry.type = "button";
+  entry.className = "quiet";
+  entry.textContent = String(index + 1).padStart(2, "0") + " · " + slide.dataset.title;
+  entry.addEventListener("click", () => {
+    menu.close();
+    navigate(index);
+  });
+  byId("toc").append(entry);
+}
+function finishTransition() {
+  if (!activeTransition) return;
+  const {previous, animations} = activeTransition;
+  activeTransition = null;
+  previous.hidden = true;
+  previous.inert = false;
+  previous.classList.remove("leaving");
+  animations.forEach(animation => animation.cancel());
+}
+
+function prepareNextImage(index) {
+  const image = slides[index + 1]?.querySelector("[data-media-image]");
+  if (image) image.decode().catch(() => {});
+}
+
+function go(index, {focus = true, update = true, autoplay = false, transition = false} = {}) {
+  finishTransition();
+  tracePlayers.forEach(player => player.pause());
+  const previous = slides[current];
+  current = requested = Math.min(slides.length - 1, Math.max(0, index));
+  const active = slides[current];
+  previous.hidden = true;
+  active.hidden = false;
+  put("count", String(current + 1).padStart(2, "0") + " / " + slides.length);
+  put("active-name", active.dataset.title);
+  byId("prev").disabled = current === 0;
+  byId("next").disabled = current === slides.length - 1;
+  byId("progress").style.width = ((current + 1) / slides.length * 100) + "%";
+  if (update) history.replaceState(null, "", "#slide-" + (current + 1));
+  if (focus) active.querySelector("h1,h2").focus({preventScroll:true});
+  window.scrollTo(0, 0);
+  if (transition && previous !== active && !staticMotion && !reducedMotion.matches) {
+    previous.inert = true;
+    previous.classList.add("leaving");
+    previous.hidden = false;
+    // Only the changing scene dissolves between case slides. The stub remains stationary.
+    const sharedStub = previous.matches(".case-slide") && active.matches(".case-slide");
+    const layers = sharedStub ? [active.querySelector("h2"), active.querySelector(".case-scene")] : [active];
+    const animations = layers.map(layer => layer.animate([{opacity:.16}, {opacity:1}], {duration:280,easing:"ease-out"}));
+    const signal = active.querySelector(".case-row .chosen, .case-record:has(+ .case-focus) strong");
+    if (signal) animations.push(signal.animate([{transform:"translateY(5px)"},{transform:"translateY(0)"}], {duration:260,easing:"ease-out"}));
+    const outgoing = sharedStub ? [previous.querySelector("h2"), previous.querySelector(".case-scene")] : [previous];
+    outgoing.forEach(layer => animations.push(layer.animate([{opacity:1},{opacity:0}], {duration:190,fill:"forwards",easing:"ease-out"})));
+    const run = activeTransition = {previous, animations};
+    animations[0].finished.then(() => { if (activeTransition === run) finishTransition(); }, () => {});
+  }
+  if (autoplay) tracePlayers.find(player => active.contains(player.element))?.autoplay();
+  prepareNextImage(current);
+}
+
+function navigate(index) {
+  const target = Math.min(slides.length - 1, Math.max(0, index));
+  if (target !== current) go(target, {autoplay:true, transition:true});
+}
+function fromHash() {
+  const match = location.hash.match(/^#slide-(\d+)$/);
+  return match ? Number(match[1]) - 1 : 0;
+}
+byId("start").addEventListener("click", () => navigate(1));
+byId("prev").addEventListener("click", () => navigate(requested - 1));
+byId("next").addEventListener("click", () => navigate(requested + 1));
+byId("open-menu").addEventListener("click", () => menu.showModal());
+const fullscreen = byId("fullscreen");
+fullscreen.hidden = !document.fullscreenEnabled;
+fullscreen.addEventListener("click", async () => {
+  if (document.fullscreenElement) await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+});
+document.addEventListener("fullscreenchange", () => {
+  fullscreen.textContent = document.fullscreenElement ? "Keluar layar penuh" : "Layar penuh";
+});
+window.addEventListener("hashchange", () => navigate(fromHash()));
+reducedMotion.addEventListener("change", () => {
+  if (reducedMotion.matches) finishTransition();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) tracePlayers.forEach(({pause}) => pause());
+});
+document.addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || menu.open || mediaDialog.open) return;
+  if (event.target instanceof Element && event.target.matches("input, select, textarea")) return;
+  const target = {ArrowRight:requested + 1, ArrowLeft:requested - 1, Home:0, End:slides.length - 1}[event.key];
+  if (target === undefined) return;
+  event.preventDefault();
+  navigate(target);
+});
+go(fromHash(), {focus:false, update:false, autoplay:true});
+</script>
+</body>
+</html>
