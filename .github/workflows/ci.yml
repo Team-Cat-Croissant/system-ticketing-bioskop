@@ -16,3 +16,7 @@ jobs:
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv build
+      - name: Install Tk and virtual display
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth
+      - name: Run unit tests, including Tkinter
+        run: xvfb-run -a uv run --locked --extra dev --python /usr/bin/python3 -m pytest -q

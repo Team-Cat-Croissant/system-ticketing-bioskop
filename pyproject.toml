@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["ruff>=0.9,<1"]
+dev = ["pytest>=8.3,<10", "ruff>=0.9,<1"]
 
 [project.scripts]
 cinema-ticketing = "cinema_ticketing.main:main"
@@ -23,6 +23,9 @@ cinema-ticketing-gui = "cinema_ticketing.gui.app:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cinema_ticketing"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [tool.ruff]
 target-version = "py311"

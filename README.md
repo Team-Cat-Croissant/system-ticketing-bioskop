@@ -215,3 +215,19 @@ Okupansi historis memakai kapasitas saat jadwal mulai. Jadwal mendatang memakai
 kapasitas saat ini. Untuk jadwal sebelum pencatatan dimulai, jumlah tiket terjual
 tetap tampil dan kapasitas ditandai **Tidak diketahui**. Di CLI, kapasitas dan
 rasio tampil sebagai `null` untuk jadwal tersebut.
+
+## Unit test
+
+Jalankan suite dari folder proyek. Test memakai mock untuk service dan koneksi database,
+sehingga dapat berjalan tanpa PostgreSQL.
+
+```bash
+uv run --locked --extra dev python -m pytest -q
+```
+
+Pytest melewati test widget jika Tkinter atau display tidak tersedia. Di Linux tanpa
+desktop, pasang Tkinter untuk Python sistem dan Xvfb, lalu gunakan perintah CI ini.
+
+```bash
+xvfb-run -a uv run --locked --extra dev --python /usr/bin/python3 -m pytest -q
+```
